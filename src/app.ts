@@ -15,6 +15,7 @@ const FORME: Record<Forme, [string, string]> = {
 const RESPIRE: Air = { voie: 'nez', bloque: false, voix: false, cotes: false, frotte: false, respire: true };
 const airDe = (s: Son): Air => ({ voie: s.voie, bloque: estBloque(s), voix: s.voix, cotes: s.id === 'l', frotte: s.groupe === 'frotte' && s.id !== 'l', respire: false });
 interface Etape { pose: string; duree: number; air: Air }
+const VUES: [Vue, string][] = [['cote', 'De côté'], ['moitie', 'De trois quarts'], ['face', 'De face']];
 const NOMS: { nom: string; ou: (p: Pose) => [number, number]; cote: 1 | -1 }[] = [
   { nom: 'nez', ou: () => [1.2, 3.7], cote: 1 },
   { nom: 'palais dur', ou: () => [1.6, 1.85], cote: 1 },
@@ -33,7 +34,7 @@ export class App {
   private pose = copie(POSES.repos); private depart = copie(POSES.repos);
   private etapes: Etape[] = []; private k = 0; private te = 0; private actuel = 'repos';
   private etire = 1; private etireDe = 1; private sourire: number = SOURIRE.repos; private sourireDe: number = SOURIRE.repos; private lent = false; private noms = true; private compare = false; private autre: string | null = null; private t = 0;
-  private ui: HTMLElement; private fiche: HTMLElement; private touches = new Map<string, HTMLElement>(); private etiquettes: HTMLElement[] = []; private barre!: Record<string, HTMLButtonElement>;
+  private ui: HTMLElement; private fiche: HTMLElement; private touches = new Map<string, HTMLElement>(); private etiquettes: HTMLElement[] = []; private barre!: Record<string, HTMLButtonElement>; private vues = new Map<Vue, HTMLButtonElement>();
   private tailles: number[] = []; private scene: HTMLElement; manuel = false; son: Son | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
@@ -63,11 +64,12 @@ export class App {
       btn('rejoue', icon.restart, 'Rejouer', () => { if (this.son) this.rejoue(); }),
       btn('lent', ico('<path d="M4 17h12a4 4 0 1 0-4-4c0 2 2 3 3.500 2.500"/><path d="M16 17h2.500c1.500 0 2.500-1 2.500-2.500V9M21 9l1-2.500M21 9l-2-2"/>'), 'Ralenti', () => this.bascule('lent')),
       btn('compare', ico('<rect x="3.500" y="6" width="7" height="12" rx="2.500"/><rect x="13.500" y="6" width="7" height="12" rx="2.500"/>'), 'Comparer', () => this.bascule('compare')),
-      btn('noms', ico('<path d="M4 12l7-7h8v8l-7 7z"/><circle cx="15" cy="9" r="1"/>'), 'Noms', () => this.bascule('noms')),
-      btn('vue', ico('<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14.500c2 2 5 2 7 0M9 9.500v.5M15 9.500v.5"/>'), 'De face', () => this.vue(this.decor.vueActuelle === 'face' ? 'coupe' : 'face')));
+      btn('noms', ico('<path d="M4 12l7-7h8v8l-7 7z"/><circle cx="15" cy="9" r="1"/>'), 'Noms', () => this.bascule('noms')));
+    const vues = h('div', { class: 'vues', role: 'group', 'aria-label': 'Point de vue' });
+    for (const [v, t] of VUES) { const b = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => this.vue(v) }, t); this.vues.set(v, b); vues.append(b); }
     this.barre.noms.setAttribute('aria-pressed', 'true');
     const et = h('div', { class: 'etiquettes', 'aria-hidden': 'true' }); this.etiquettes = NOMS.map((n) => { const e = h('i', { class: n.cote > 0 ? 'g' : 'd' }, h('span', {}, n.nom)); et.append(e); return e; });
-    this.scene.append(et, barre);
+    this.scene.append(et, vues, barre);
     this.ui.append(
       h('header', { class: 'marque' }, h('h1', {}, 'Petit Palais'), h('p', {}, 'Vois comment ta bouche fabrique les sons.')),
       clavier, this.fiche,
@@ -165,7 +167,7 @@ export class App {
     this.decor.image(dt * v, this.pose);
     this.cadrans.cordes(this.decor.ouvertureGlotte, this.decor.air.voix, this.t);
     this.nomme();
-    const face = this.decor.vueActuelle === 'face', t = this.barre.vue.lastElementChild!; if (t.textContent !== (face ? 'En coupe' : 'De face')) { t.textContent = face ? 'En coupe' : 'De face'; this.barre.vue.setAttribute('aria-label', t.textContent); }
+    for (const [v, b] of this.vues) { const on = String(this.decor.vueActuelle === v); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); }
   }
   /** Là où ça se joue : lèvres, dents, ou point le plus serré de la langue. */
   private lieu(s: Son): [number, number] | null {
@@ -176,7 +178,7 @@ export class App {
     return INFOS[s.id].at;
   }
   private nomme(): void {
-    const on = this.noms && this.decor.vueActuelle === 'coupe', c = this.decor.renderer.domElement.getBoundingClientRect(), z = this.scene.getBoundingClientRect();
+    const on = this.noms && this.decor.enCoupe, c = this.decor.renderer.domElement.getBoundingClientRect(), z = this.scene.getBoundingClientRect();
     const mis: [number, number, number, number][] = [];
     this.etiquettes.forEach((e, i) => {
       e.style.display = on ? '' : 'none'; if (!on) return;

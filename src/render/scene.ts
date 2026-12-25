@@ -10,9 +10,12 @@ import { C } from './palette.ts';
 import { aplat, Tete } from './tete.ts';
 import { corpsVache, teteVache } from './vache.ts';
 
-export type Vue = 'coupe' | 'face';
+/** Trois positions : de côté, entre les deux (on voit la coupe et le visage), de face. */
+export type Vue = 'cote' | 'moitie' | 'face';
 export type { Air };
-const VUES: Record<Vue, { az: number; el: number }> = { coupe: { az: 0.42, el: 0.1 }, face: { az: 1.42, el: 0.03 } };
+const VUES: Record<Vue, { az: number; el: number }> = { cote: { az: 0.3, el: 0.08 }, moitie: { az: 0.88, el: 0.2 }, face: { az: Math.PI / 2, el: 0.03 } };
+/** Au-delà de cet angle, on montre la tête entière. */
+const ENTIERE = 1.18;
 
 export class Decor {
   readonly renderer: WebGLRenderer;
@@ -23,7 +26,7 @@ export class Decor {
   private souffle = new Souffle();
   private anneau: Mesh; private fantome = new Mesh(new BufferGeometry(), aplat(C.citron));
   private vache = new Group(); private teteV: Mesh;
-  private az = VUES.coupe.az; private el = VUES.coupe.el; private azV = this.az; private elV = this.el; private zoom = 1;
+  private az = VUES.cote.az; private el = VUES.cote.el; private azV = this.az; private elV = this.el; private zoom = 1;
   private taille = { w: 1, h: 1 }; private t = 0;
   /** Zone libre de l'écran, en fractions : le visage s'y centre. */
   cadre = { x: 0, y: 0, w: 1, h: 1 };
@@ -67,7 +70,8 @@ export class Decor {
   }
   resize(w: number, h: number): void { this.taille = { w, h }; this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); }
   vue(v: Vue, net = false): void { this.az = VUES[v].az; this.el = VUES[v].el; if (net) { this.azV = this.az; this.elV = this.el; } }
-  get vueActuelle(): Vue { return this.az > 0.95 ? 'face' : 'coupe'; }
+  get vueActuelle(): Vue { return this.az > ENTIERE ? 'face' : this.az > 0.6 ? 'moitie' : 'cote'; }
+  get enCoupe(): boolean { return this.azV < ENTIERE; }
   tourne(dx: number, dy: number): void { this.az = Math.min(1.62, Math.max(-0.5, this.az - dx * 0.006)); this.el = Math.min(0.6, Math.max(-0.25, this.el + dy * 0.005)); }
   zoome(k: number): void { this.zoom = Math.min(2.4, Math.max(0.7, this.zoom * k)); }
   /** Anneau posé là où ça se joue. */
@@ -83,22 +87,22 @@ export class Decor {
 
   private place(dt: number): void {
     const k = 1 - Math.exp(-dt * 6); this.azV += (this.az - this.azV) * k; this.elV += (this.el - this.elV) * k;
-    const { w, h } = this.taille, c = this.cadre, face = Math.min(1, Math.max(0, (this.azV - 0.6) / 0.7));
+    const { w, h } = this.taille, c = this.cadre, face = Math.min(1, Math.max(0, (this.azV - 0.75) / 0.6));
     // Hauteur et largeur à garder visibles dans la zone libre, en centimètres.
-    const H = 17.5 + face * 1.5, W = 15.5, fw = w * c.w, fh = h * c.h, cm = Math.max(H / fh, W / fw) / this.zoom;
+    const H = 17.5 + face * 4, W = 15.5 + face * 1.5, fw = w * c.w, fh = h * c.h, cm = Math.max(H / fh, W / fw) / this.zoom;
     const f = Math.tan((this.cam.fov * Math.PI) / 360), D = (cm * h) / 2 / f;
-    const cible = new Vector3(1.1 - face * 1, -1.6 + face * 2.2, 0);
+    const cible = new Vector3(1.1 - face * 1, -1.6 + face * 4, 0);
     const d = new Vector3(Math.sin(this.azV) * Math.cos(this.elV), Math.sin(this.elV), -Math.cos(this.azV) * Math.cos(this.elV));
     this.cam.position.copy(cible).addScaledVector(d, D); this.cam.lookAt(cible); this.cam.aspect = w / h; this.cam.near = Math.max(1, D - 60); this.cam.far = D + 320;
     this.cam.setViewOffset(w, h, w / 2 - (c.x + c.w / 2) * w, h / 2 - (c.y + c.h / 2) * h, w, h); this.cam.updateProjectionMatrix();
-    this.tete.entiere(this.azV > 0.93);
+    this.tete.entiere(!this.enCoupe);
   }
   /** Position à l'écran d'un point de la coupe. */
   ecran(p: P2): P2 { const v = new Vector3(p[0], p[1], -0.2).project(this.cam); return [((v.x + 1) / 2) * this.taille.w, ((1 - v.y) / 2) * this.taille.h]; }
 
   image(dt: number, pose: Pose): void {
     this.t += dt; this.place(dt);
-    const a = this.air, voit = this.azV < 0.93;
+    const a = this.air, voit = this.enCoupe;
     // Cordes vocales : écartées quand l'air passe seul, rapprochées et vibrantes pour la voix.
     this.ouvertureGlotte += ((a.voix ? 0 : 1) - this.ouvertureGlotte) * (1 - Math.exp(-dt * 12));
     this.tete.corde.position.z = 0.02 + this.ouvertureGlotte * 0.42 + (a.voix ? 0.09 * Math.sin(this.t * 60) : 0);
