@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Petit Palais : vois comment ta bouche fabrique les sons</title>
+    <meta name="claude:search" content="Petit Palais : les 36 sons du français montrés en 3D, façon jouet. On touche un son (ou, ch, r, on…) et une tête coupée en deux montre la langue, les lèvres, le palais mou, les cordes vocales et le trajet de l'air. On peut ralentir, comparer deux sons ou passer de face. Atlas de phonétique articulatoire, orthophonie, prononciation, French pronunciation, IPA chart." />
+    <meta name="description" content="Langue, lèvres, palais, cordes vocales : les 36 sons du français en 3D, d'après des IRM et des études de phonétique." />
+    <meta name="theme-color" content="#4a44d4" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <style>
+      html, body { margin: 0; background: #4a44d4; }
+      #boot { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 20px; background: #4a44d4; color: #fff3df; font: 500 19px/1.4 'Fredoka Variable', system-ui, sans-serif; text-align: center; transition: opacity .35s, visibility .35s; }
+      #boot b { font-size: clamp(46px, 11vw, 84px); line-height: .9; font-weight: 640; letter-spacing: -.025em; color: #e6f25c; }
+      .ready #boot { opacity: 0; visibility: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="boot"><b>Petit Palais</b><span id="boot-mot">On ouvre grand la bouche…</span><noscript>Petit Palais a besoin de JavaScript pour afficher la bouche en 3D.</noscript></div>
+    <div id="stage"><canvas id="scene" role="img" aria-label="Tête en 3D coupée en deux : on voit les lèvres, la langue, le palais et les cordes vocales bouger."></canvas><div id="scene-zone"></div></div>
+    <main id="ui"></main>
+    <div class="bord" aria-hidden="true"></div>
+    <dialog id="apropos" aria-label="D'où viennent les images"></dialog>
+    <dialog id="studio" aria-label="Studio voix"></dialog>
+    <script>addEventListener('error', function () { if (!document.documentElement.classList.contains('ready')) document.getElementById('boot-mot').textContent = "La 3D ne démarre pas dans ce navigateur. Essaie avec un autre, à jour."; });</script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

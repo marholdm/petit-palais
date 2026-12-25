@@ -1,0 +1,14 @@
+export interface Source { court: string; titre: string; url: string; note: string }
+/** `note` dit à quoi chaque source a servi. */
+export const SOURCES = {
+  jd3: { court: 'Birkholz, 2013', titre: 'Modeling consonant-vowel coarticulation for articulatory speech synthesis (PLOS ONE)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3628899', note: "Le modèle 3D de la bouche, réglé sur les IRM d'un homme de langue allemande." },
+  cnrs: { court: 'Fougeron, CNRS', titre: 'Description phonétique des sons de la parole : le français (cours du Laboratoire de phonétique et phonologie)', url: 'https://lpp.cnrs.fr/wp-content/uploads/Equipe/CoursFougeron-Introduction_Sons-du-francais.pdf', note: "Le classement des sons du français : lieu, mode, voix, nez, lèvres." },
+  api: { court: 'Fougeron et Smith, 1993', titre: "French, Illustrations of the IPA (Journal of the International Phonetic Association)", url: 'https://core-prod.cambridgecore.org/core/services/aop-cambridge-core/content/view/E2BC8B1DD975FE4B272B088B8345B933/S0025100300004874a.pdf/french.pdf', note: "La description de référence du français, notamment R, E, UN, NG et les semi-voyelles." },
+  delvaux: { court: 'Delvaux et coll.', titre: 'Production des voyelles nasales du français, par IRM (université de Mons)', url: 'https://orbi.umons.ac.be/bitstream/20.500.12907/11641/1/DelvauxSubmission_11_2007.pdf', note: 'Langue, lèvres et voile du palais pour IN, UN, AN, ON, chez 4 personnes.' },
+  carignan: { court: 'Carignan, 2012', titre: "Quand nasal est plus que nasal : l'articulation orale des voyelles nasales en français (JEP)", url: 'https://discovery.ucl.ac.uk/10152458/1/Carignan_JEP_2012.pdf', note: "Les différences d'une personne à l'autre pour IN, AN, ON, chez 3 femmes." },
+  dart: { court: 'Dart, 1991', titre: 'Articulatory generalizations in acoustic phonetic research: French and English (ICPhS)', url: 'https://www.coli.uni-saarland.de/Phonetics/icphs/ICPhS1991/12_ICPhS_1991_Vol_3/p12.3_066-69.pdf', note: 'Où la langue touche pour T, D, N, L, S, Z, chez 21 francophones.' },
+  meunier: { court: 'Meunier', titre: 'Phonétique acoustique (chapitre, HAL)', url: 'https://hal.archives-ouvertes.fr/hal-00250272', note: 'Les fréquences moyennes des voyelles françaises, qui ont servi à ajuster le modèle.' },
+  coleman: { court: 'Coleman, Oxford', titre: 'The vocal tract and larynx (Phonetics Laboratory)', url: 'https://www.phon.ox.ac.uk/jcoleman/phonation.htm', note: 'Le fonctionnement des cordes vocales.' },
+  oqlf: { court: 'OQLF', titre: 'Les traits articulatoires des voyelles (Vitrine linguistique)', url: 'https://vitrinelinguistique.oqlf.gouv.qc.ca/22133/la-prononciation/notions-de-base-en-phonetique/les-traits-articulatoires-des-voyelles', note: 'Ouverture de la bouche et arrondi des lèvres pour chaque voyelle.' },
+} as const satisfies Record<string, Source>;
+export type SourceId = keyof typeof SOURCES;

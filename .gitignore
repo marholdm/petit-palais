@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-single
+.DS_Store
+*.log
+.shots
+.vercel
+__pycache__
+modele/mesh
+modele/*.json

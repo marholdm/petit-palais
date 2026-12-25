@@ -1,0 +1,101 @@
+:root {
+  --encre: #27235f; --indigo: #4a44d4; --indigo-f: #3732ad; --citron: #e6f25c; --citron-f: #b9c637; --creme: #fff3df; --creme-f: #e8cfae;
+  --orange: #ff7a3d; --rose: #ff8fbf; --azur: #7fd9f2; --menthe: #6fdcb8; --peche: #ffb37e; --lilas: #c3b2f5;
+  font-family: 'Fredoka Variable', 'Nunito', system-ui, sans-serif; font-weight: 450; color: var(--encre); -webkit-tap-highlight-color: transparent;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--indigo); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+svg { display: block; width: 100%; height: 100%; }
+u { text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 12px; }
+
+#scene { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#scene:active { cursor: grabbing; }
+#scene-zone { position: absolute; pointer-events: none; }
+#scene-zone button { pointer-events: auto; }
+
+/* Panneau des sons : son bord est une rangée de dents. */
+.panneau, .marque, .clavier, footer { color: var(--creme); }
+.marque h1 { font-size: 52px; line-height: .86; font-weight: 640; letter-spacing: -.025em; color: var(--citron); }
+.marque p { margin-top: 10px; font-size: 17px; line-height: 1.3; }
+.clavier h2 { margin-bottom: 7px; font-size: 15.5px; line-height: 1.2; font-weight: 520; }
+.touches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px 7px; }
+.touche { --c: var(--citron); --f: var(--citron-f); min-width: 0; height: 53px; padding: 3px 2px 5px; border-radius: 13px; background: var(--c); box-shadow: 0 4px 0 var(--f); color: var(--encre); transition: transform .08s, box-shadow .08s; }
+.touche b { display: block; font-size: 23px; line-height: 1; font-weight: 600; }
+.touche span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.1; white-space: nowrap; }
+.touche u { text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
+.touche:active, .touche[aria-pressed='true'] { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
+.touche[aria-pressed='true'] { outline: 4px solid #fff; outline-offset: 0; border-radius: 13px; }
+.touche.autre { outline: 4px dashed var(--citron); outline-offset: 1px; }
+.nasales .touche, .gros.nasales { --c: var(--menthe); --f: #3fae8b; } .bloque .touche, .gros.bloque { --c: var(--peche); --f: #d9854b; }
+.nez .touche, .gros.nez { --c: var(--rose); --f: #d9649a; } .frotte .touche, .gros.frotte { --c: var(--azur); --f: #4aaccb; } .glisse .touche, .gros.glisse { --c: var(--lilas); --f: #9583d6; }
+.lien { font-size: 15.5px; color: inherit; text-decoration: underline; text-underline-offset: 4px; padding: 6px 0; }
+footer { display: flex; justify-content: space-between; gap: 16px; }
+
+/* Outils sous la tête */
+.barre { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 9px; }
+.outil { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 74px; height: 58px; padding: 0 8px; border-radius: 16px; background: var(--creme); box-shadow: 0 5px 0 var(--creme-f); font-size: 14px; font-weight: 520; transition: transform .08s, box-shadow .08s; }
+.outil i { width: 24px; height: 24px; }
+.outil:active { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
+.outil[aria-pressed='true'] { background: var(--citron); box-shadow: 0 5px 0 var(--citron-f); }
+.etiquettes i { position: absolute; left: 0; top: 0; width: 0; height: 0; font-style: normal; }
+.etiquettes i::before { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--creme); box-shadow: 0 0 0 2px var(--encre); }
+.etiquettes span { position: absolute; top: -11px; padding: 3px 8px 4px; border-radius: 9px; background: rgb(39 35 95 / .88); color: #fff; font-size: 14px; font-weight: 520; line-height: 1.1; white-space: nowrap; }
+.etiquettes .g span { right: 10px; } .etiquettes .d span { left: 10px; }
+
+/* Fiche du son */
+.fiche { background: var(--creme); font-size: 16.5px; line-height: 1.42; }
+.fiche h2 { font-size: 21px; line-height: 1.15; font-weight: 560; } .fiche h3 { font-size: 17.5px; font-weight: 600; margin-bottom: 6px; }
+.fiche > * + * { margin-top: 15px; }
+.tete { display: flex; align-items: center; gap: 14px; }
+.gros { --c: var(--citron); flex: none; display: grid; place-items: center; min-width: 70px; height: 66px; padding: 0 12px 4px; border-radius: 18px; background: var(--c); font-size: 38px; line-height: 1; font-weight: 640; }
+.api { font: 500 18px/1.3 'Charis SIL', 'Doulos SIL', 'Gentium Plus', 'Noto Sans', 'Segoe UI', system-ui, sans-serif; opacity: .75; }
+.ecoute { display: flex; gap: 10px; }
+.btn { padding: 9px 15px 10px; border-radius: 13px; background: #fff; box-shadow: 0 4px 0 var(--creme-f); font-weight: 560; font-size: 15.5px; }
+.btn:active { transform: translateY(3px); box-shadow: 0 0 0 transparent; }
+.btn.principal, .ecoute .btn { background: var(--citron); box-shadow: 0 4px 0 var(--citron-f); }
+.btn.rouge { background: #f0483e; color: #fff; box-shadow: 0 4px 0 #b52d25; }
+.cadrans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cadran { text-align: center; line-height: 1.2; } .cadran canvas { display: block; width: 100%; max-width: 104px; margin: 0 auto 6px; }
+.cadran b { display: block; font-size: 14px; font-weight: 600; } .cadran span { display: block; font-size: 13.5px; }
+dl > div { display: grid; grid-template-columns: 82px 1fr; gap: 10px; padding: 7px 0; border-top: 2px solid var(--creme-f); } dt { font-weight: 600; line-height: 1.25; }
+.essaie { padding: 12px 14px; border-radius: 14px; background: var(--citron); } .essaie b, .varie b { font-weight: 640; }
+.comp { padding: 13px 14px; border-radius: 14px; background: #fff; } .comp ul { margin: 0 0 10px; } .comp .btn { margin-top: 10px; background: var(--creme); }
+.fiche ul, dialog ul { padding-left: 20px; } .fiche li + li, dialog li + li { margin-top: 6px; }
+.mini { font-size: 15px; } a { color: var(--indigo); text-underline-offset: 3px; } footer a { color: inherit; }
+summary { cursor: pointer; font-weight: 600; } details[open] summary { margin-bottom: 8px; } details p { margin-bottom: 8px; }
+.vide p { margin-top: 9px; }
+
+dialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 28px 30px 32px; border: 0; border-radius: 24px; background: var(--creme); color: var(--encre); font-size: 17px; line-height: 1.5; overflow: auto; }
+dialog::backdrop { background: rgb(39 35 95 / .55); }
+dialog h2 { font-size: 30px; line-height: 1.1; font-weight: 640; margin: 0 50px 14px 0; } dialog h3 { font-size: 20px; font-weight: 600; margin: 22px 0 8px; } dialog p + p, dialog ul + p { margin-top: 12px; }
+dialog form { position: sticky; top: 0; float: right; }
+.rond { flex: none; width: 42px; height: 42px; padding: 10px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 var(--creme-f); }
+.suivi { position: sticky; top: -28px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; padding: 14px 0; background: var(--creme); } .suivi progress { flex: 1 1 140px; height: 14px; accent-color: var(--indigo); } .etat { min-width: 130px; }
+.liste { list-style: none; } .liste li { display: flex; gap: 14px; padding: 14px 0; border-top: 2px solid var(--creme-f); } .liste li > div { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.prise { display: flex; align-items: center; gap: 9px; } .prise span { flex: 1; min-width: 0; }
+
+@media (min-width: 1000px) {
+  body { overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #scene-zone { left: 418px; right: 384px; top: 0; bottom: 0; }
+  #ui { position: fixed; left: 0; top: 0; bottom: 0; width: 398px; padding: 26px 24px 16px; display: flex; flex-direction: column; gap: 18px; background: var(--indigo); overflow-y: auto; scrollbar-width: none; }
+  .bord { position: fixed; z-index: 1; left: 397px; top: 0; bottom: 0; width: 24px; background: radial-gradient(ellipse 24px 25px at 0 50%, var(--indigo) 97%, transparent) 0 0 / 24px 52px repeat-y; pointer-events: none; }
+  .clavier { display: grid; gap: 15px; } footer { margin-top: auto; }
+  .fiche { position: fixed; right: 18px; top: 18px; width: 352px; max-height: calc(100vh - 36px); overflow-y: auto; padding: 20px 20px 22px; border-radius: 24px; scrollbar-width: thin; scrollbar-color: var(--creme-f) transparent; }
+}
+@media (min-width: 1000px) and (max-height: 860px) { .marque h1 { font-size: 40px; } .marque p { margin-top: 6px; font-size: 16px; } #ui { padding-top: 18px; gap: 12px; } .clavier { gap: 10px; } .touche { height: 47px; } .touche b { font-size: 21px; } .touches { gap: 7px; } .clavier h2 { margin-bottom: 5px; } }
+@media (max-width: 999px) {
+  html, body { height: auto; } body { display: flex; flex-direction: column; } .bord { display: none; } #ui { display: contents; }
+  .marque { order: 0; display: flex; align-items: baseline; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; } .marque h1 { font-size: 27px; white-space: nowrap; } .marque p { margin: 0; font-size: 14.5px; line-height: 1.15; }
+  #stage { order: 1; position: sticky; top: 0; z-index: 3; height: 47svh; min-height: 300px; } #scene-zone { inset: 0; }
+  .barre { bottom: 11px; gap: 6px; } .outil { min-width: 0; flex: 1; max-width: 84px; height: 50px; font-size: 12.5px; padding: 0 2px; border-radius: 13px; } .outil i { width: 21px; height: 21px; } .barre { padding: 0 10px; }
+  .etiquettes span { font-size: 12px; padding: 2px 6px 3px; top: -9px; }
+  .clavier { order: 2; position: sticky; top: max(47svh, 300px); z-index: 3; display: flex; gap: 18px; overflow-x: auto; padding: 10px 16px 14px; background: var(--indigo); scrollbar-width: none; } .clavier h2 { white-space: nowrap; font-size: 14px; }
+  .touches { display: flex; gap: 7px; } .touche { width: 58px; flex: none; }
+  .fiche { order: 3; padding: 18px 18px 24px; min-height: 40svh; } footer { order: 4; padding: 14px 18px calc(18px + env(safe-area-inset-bottom)); }
+  dialog { padding: 22px 18px 26px; } .prise { flex-wrap: wrap; } .prise span { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

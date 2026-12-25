@@ -1,0 +1,4 @@
+vocaltractlab-cython==0.0.16
+numpy
+scipy
+shapely
