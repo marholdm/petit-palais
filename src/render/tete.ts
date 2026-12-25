@@ -1,6 +1,7 @@
-import { BufferAttribute, CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, type Material } from 'three';
+import { BufferAttribute, CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { demiOuverture, ligne, section, type P2, type Pose } from '../pose.ts';
+import { cheveux } from './cheveux.ts';
 import { doux, Nappe, Piece } from './formes.ts';
 import { C } from './palette.ts';
 
@@ -110,7 +111,7 @@ export class Tete {
     const m = mat;
     const P = (c: string, o: ConstructorParameters<typeof Piece>[1] = {}): Piece => { const p = new Piece(m(c), o); this.coupe.add(p.mesh); return p; };
     this.pieces = {
-      crane: P(C.chair, { fond: 0.4, bord: 0.14, max: 420 }), cheveux: P(C.cheveux, { fond: 0.3, bord: 0.16, max: 320 }),
+      crane: P(C.chair, { fond: 0.4, bord: 0.14, max: 420 }), cheveux: P(C.cheveux, { fond: 0.3, bord: 0.16, max: 520 }),
       maxillaire: P(C.chair, { fond: 0.4, bord: 0.12 }), machoire: P(C.chair, { fond: 0.4, bord: 0.12, max: 320 }),
       voile: P(C.voile, { fond: 0.5, bord: 0.13, z: -0.02 }), langue: P(C.langue, { fond: 0.5, bord: 0.26, z: -0.03, max: 420 }),
       epiglotte: P(C.epiglotte, { fond: 0.4, bord: 0.1, z: -0.04 }), levreH: P(C.levre, { fond: 0.3, bord: 0.14, z: -0.05 }), levreB: P(C.levre, { fond: 0.3, bord: 0.14, z: -0.05 }),
@@ -159,6 +160,8 @@ export class Tete {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aBase; varying vec3 vBase;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBase = aBase;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBase;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         { float dy = vBase.y - (${B.y.toFixed(2)}); vec2 e = vec2(dy / (dy > 0. ? ${B.haut.toFixed(2)} : ${B.bas.toFixed(2)}), vBase.z / ${B.z.toFixed(2)}); if (vBase.x > 2. && dot(e, e) < .985) discard;
+          // Rien ne barre la narine : le nez recouvre cet endroit.
+          if (vBase.x > 2. && vBase.y > 1.95 && vBase.y < 4.2 && vBase.z < 1.) discard;
           // Le dessous de la tête s'arrête où le cou commence.
           if (vBase.y < -3.6 && vBase.x < 2.2 && vBase.x > -6.3 && vBase.z < 4.1) discard; }`);
     };
@@ -175,7 +178,7 @@ export class Tete {
     L.forEach(([x, h, w], i) => { for (let j = 0; j < 8; j++) { const t = j / 7; n.met(i, j, x, h * (1 - t ** 2.2), w * t); } });
     n.fini(); return n;
   }
-  /** Pièces fixes de la coupe : cerveau, vertèbres, os du palais, cornets du nez. */
+  /** Pièces fixes de la coupe : cerveau, vertèbres, os du palais, fosses nasales. */
   private decor(P: (c: string, o?: ConstructorParameters<typeof Piece>[1]) => Piece): void {
     const bosses: P2[] = [];
     for (let i = 0; i < 90; i++) { const a = (i / 90) * Math.PI * 2, r = 1 + 0.035 * Math.abs(Math.sin(a * 5.5)); bosses.push([-0.9 + 6.1 * r * Math.cos(a), 7.6 + 3.25 * r * Math.sin(a) - 0.5 * lisse(0, 0.9, -Math.cos(a))]); }
@@ -186,20 +189,21 @@ export class Tete {
       P(C.os, { fond: 0.1, bord: 0.16, z: -0.05 }).trace(doux([[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]], 2));
     }
     const fosse = new Piece(this.mat(C.nez, { mat: true }), { fond: 0.2, bord: 0.05, z: 1.15, ombre: false }); fosse.trace(doux([...FOSSE, [7.6, 1.9], ...SOL_NEZ, [-1.2, 1.2]], 1)); this.coupe.add(fosse.mesh);
-    for (const [x, y, l, r] of [[2.3, 4.05, 2.4, 0.3], [2.5, 3.35, 3, 0.32], [2.9, 2.65, 3.6, 0.28]] as const) {
-      const c = new Mesh(new CapsuleGeometry(r, l, 6, 14).rotateZ(Math.PI / 2 - 0.05), this.mat('#e07fae')); c.position.set(x, y, 0.85); c.castShadow = c.receiveShadow = true; this.coupe.add(c);
-    }
   }
   /** Œil, oreille, nez, cou, cheveux. */
   private visage(): void {
-    const y = 5.1, z = 2.75, x = visageX(y, z);
-    const boule = (rx: number, ry: number, rz: number): SphereGeometry => { const g = new SphereGeometry(1, 24, 18); g.scale(rx, ry, rz); return g; };
-    const pose = (g: Mesh['geometry'], c: string, px: number, py: number, pz: number): void => { g.computeVertexNormals(); g.translate(px, py, pz); this.deux(g, this.mat(c)); };
-    pose(boule(0.4, 1.02, 0.74), '#ffffff', x - 0.08, y, z);
-    pose(boule(0.34, 0.68, 0.5), C.encre, x + 0.14, y - 0.05, z - 0.05);
-    pose(boule(0.12, 0.2, 0.17), '#ffffff', x + 0.43, y + 0.24, z - 0.2);
-    const s = new CapsuleGeometry(0.17, 1.3, 6, 12); s.rotateX(Math.PI / 2 + 0.16); pose(s, C.cheveux, visageX(7, z) + 0.05, 7, z);
-    pose(boule(0.16, 0.5, 0.75), '#ff9f8f', visageX(1.9, 4) + 0.02, 1.9, 4);
+    const boule = (rx: number, ry: number, rz: number): SphereGeometry => { const g = new SphereGeometry(1, 28, 20); g.scale(rx, ry, rz); return g; };
+    const pose = (g: BufferGeometry, c: string, px: number, py: number, pz: number): void => { g.computeVertexNormals(); g.translate(px, py, pz); this.deux(g, this.mat(c)); };
+    /** Pose un élément à plat sur la peau : il en suit la pente. */
+    const surPeau = (g: BufferGeometry, c: string, py: number, pz: number, sort = 0): void => { const e = 0.3; g.rotateY(Math.atan2(visageX(py, pz + e) - visageX(py, pz - e), 2 * e)); pose(g, c, visageX(py, pz) + sort, py, pz); };
+    const y = 5, z = 2.7, x = visageX(y, z);
+    pose(boule(0.4, 1.05, 0.86), '#ffffff', x - 0.08, y, z);
+    pose(boule(0.36, 0.8, 0.62), C.encre, x + 0.13, y - 0.02, z - 0.06);
+    pose(boule(0.12, 0.25, 0.21), '#ffffff', x + 0.45, y + 0.29, z - 0.22);
+    pose(boule(0.08, 0.11, 0.1), '#ffffff', x + 0.46, y - 0.34, z + 0.14);
+    // Sourcils en arc et joues hautes : un air content.
+    const s = new TorusGeometry(0.95, 0.15, 10, 22, Math.PI * 0.62); s.rotateZ(Math.PI * 0.19); s.rotateY(-Math.PI / 2); surPeau(s, C.sourcil, 6.15, z + 0.1, 0.22);
+    surPeau(boule(0.1, 0.62, 0.86), '#ff9f8f', 2.35, 4.3, 0.02);
     pose(boule(1.35, 1.75, 0.55), C.peau, -1, 2.6, LARGE - 0.05); pose(boule(0.8, 1.15, 0.3), '#ffb08a', -0.8, 2.6, LARGE + 0.4);
     // Nez : dôme bâti sur son profil.
     const nez = new Nappe(40, 10), c: P2 = [6.7, 3], bord = doux([...NEZ, [6.4, 1.75], [6.3, 5.2]], 2);
@@ -213,16 +217,8 @@ export class Tete {
     const x0 = (l: P2[], yy: number): number => { for (let i = 0; i < l.length - 1; i++) if (yy <= l[i][1] && yy >= l[i + 1][1]) return l[i][0] + ((l[i + 1][0] - l[i][0]) * (yy - l[i][1])) / (l[i + 1][1] - l[i][1] || 1); return yy > l[0][1] ? l[0][0] : l[l.length - 1][0]; };
     for (let i = 0; i < 14; i++) { const yy = -3.4 - (i / 13) * 8.6, a = x0(av, yy), b = x0(ar, yy); for (let j = 0; j < 22; j++) { const t = (j / 21) * Math.PI; cou.met(i, j, (a + b) / 2 + ((a - b) / 2) * Math.cos(t), yy, 4.9 * Math.sin(t)); } }
     cou.fini(); this.deux(cou.geo, this.mat(C.peau));
-    // Cheveux : calotte un peu plus grande que le crâne.
-    const chv = new Nappe(64, 18);
-    for (let i = 0; i < 64; i++) for (let j = 0; j < 18; j++) {
-      const a = (0.31 + (i / 63) * 0.83) * Math.PI, b = (j / 17) * (Math.PI / 2), k = plat(b) * rayonVite(a) + 0.32;
-      chv.met(i, j, CENTRE[0] + k * Math.cos(a), CENTRE[1] + k * Math.sin(a) + (1 - Math.cos(b)) * 1.8, (LARGE + 0.32) * Math.sin(b));
-    }
-    chv.fini(); this.deux(chv.geo, this.mat(C.cheveux));
-    const ext: P2[] = [], int: P2[] = [];
-    for (let i = 0; i <= 60; i++) { const a = (0.31 + (i / 60) * 0.83) * Math.PI, r = rayonVite(a), e = 0.42 * Math.min(1, Math.min(i, 60 - i) / 5) + 0.02; ext.push([CENTRE[0] + (r + e) * Math.cos(a), CENTRE[1] + (r + e) * Math.sin(a)]); int.push([CENTRE[0] + (r - 0.05) * Math.cos(a), CENTRE[1] + (r - 0.05) * Math.sin(a)]); }
-    this.pieces.cheveux.trace([...ext, ...int.reverse()]);
+    const { nappe, coupe } = cheveux((a, k) => { const r = k * rayonVite(a); return [CENTRE[0] + r * Math.cos(a), CENTRE[1] + r * Math.sin(a), LARGE * Math.sqrt(Math.max(0, 1 - k ** (2 / 0.72)))]; });
+    this.deux(nappe.geo, this.mat(C.cheveux)); this.pieces.cheveux.trace(coupe);
   }
   private dents(): void {
     const bas = (): Group => { const g = new Group(); this.dentsBas.push(g); return g; };

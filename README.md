@@ -42,7 +42,7 @@ Les valeurs visées viennent du tableau 1 de Meunier (chapitre de phonétique ac
 
 ## Ce qui est dessiné, pas mesuré
 
-- La tête, le nez, les fosses nasales, le cerveau, les vertèbres, les os, les gencives et l'épaisseur du voile.
+- La tête, les cheveux, le nez, les fosses nasales, le cerveau, les vertèbres, les os, les gencives et l'épaisseur du voile.
 - L'écart du voile pour les sons du nez : le modèle n'en donne que l'ouverture. Il est réglé pour s'approcher des 11 à 15 mm relevés par Delvaux, moins quand la langue est très en arrière (6 à 8 mm pour « on » et « an »).
 - Les lèvres de face : leur profil et la largeur du trou viennent du modèle, le contour est une ellipse. Les voyelles à lèvres étirées sont élargies de 10 à 25 % (`etire` dans `sons.ts`).
 - Les bords de la langue, prolongés à plat jusqu'aux dents pour calculer le contact avec le palais.
@@ -64,7 +64,7 @@ python export.py      # écrit src/data/bouche.json
 
 - `src/sons.ts` : les fiches (textes, sources). `src/sources.ts` : les références.
 - `src/pose.ts` : les formes et le mélange entre deux sons.
-- `src/render/tete.ts` : la tête en coupe et de face. `scene.ts` : décor, caméra, air.
+- `src/render/tete.ts` : la tête en coupe et de face. `cheveux.ts` : la coiffure. `scene.ts` : décor, caméra, air.
 - `src/ui/cadrans.ts` : lèvres, palais, cordes vocales. `src/studio.ts` : enregistrement.
 - `src/app.ts` : l'interface et l'enchaînement des gestes.
 
