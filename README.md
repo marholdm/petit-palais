@@ -19,7 +19,7 @@ Il n'y a ni serveur ni compte : `dist/` se dépose sur n'importe quel hébergeme
 ## Ajouter les voix
 
 1. `npm run dev`, puis « Studio voix » en bas à gauche (visible seulement en local). Sur le site en ligne, l'adresse `/#studio` marche aussi.
-2. Pour chaque son : une prise du son, une prise du mot. Les silences sont coupés et le volume égalisé. Les prises restent dans le navigateur.
+2. Pour chaque son : une prise du son, une prise du mot. Les consonnes se disent avec un petit « e » (« pe », « be », « te ») ou toutes seules, pas avec un « a ». Les silences sont coupés et le volume égalisé. Les prises restent dans le navigateur.
 3. « Exporter les voix » donne `voix-petit-palais.zip`. Dézipper son contenu dans `src/voix/`. Les boutons « Écouter » apparaissent tout seuls.
 
 Noms des fichiers : le numéro du son dans `src/sons.ts`, puis `-son` ou `-mot` (`01-son.wav`, `01-mot.wav`).
