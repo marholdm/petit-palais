@@ -74,7 +74,7 @@ export class App {
       h('footer', {}, h('button', { class: 'lien', type: 'button', onclick: () => this.apropos() }, "D’où viennent les images ?"), import.meta.env.DEV && h('a', { class: 'lien', href: '#studio' }, 'Studio voix')));
   }
   private accueil(): void {
-    this.fiche.replaceChildren(h('div', { class: 'vide' }, h('h2', {}, 'Choisis un son'), h('p', {}, "La tête est coupée en deux pour montrer ce qui se passe dedans. Les bulles, c’est l’air : bleu quand il passe seul, jaune quand les cordes vocales vibrent."), h('p', {}, 'Fais glisser la tête pour la tourner.')), this.cadrans.el);
+    this.fiche.replaceChildren(h('div', { class: 'vide' }, h('h2', {}, 'Choisis un son'), h('p', {}, "La tête est coupée en deux pour montrer ce qui se passe dedans. La flèche avec des bulles, c’est l’air qui monte des poumons et sort par la bouche ou par le nez. Il est bleu, et devient jaune quand les cordes vocales vibrent."), h('p', {}, 'Fais glisser la tête pour la tourner.')), this.cadrans.el);
     this.cadrans.dit('Fermées', 'Au repos', 'Écartées');
   }
   private ecrit(): void {
