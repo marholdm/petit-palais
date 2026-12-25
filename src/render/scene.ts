@@ -72,7 +72,8 @@ export class Decor {
   vue(v: Vue, net = false): void { this.az = VUES[v].az; this.el = VUES[v].el; if (net) { this.azV = this.az; this.elV = this.el; } }
   get vueActuelle(): Vue { return this.az > ENTIERE ? 'face' : this.az > 0.6 ? 'moitie' : 'cote'; }
   get enCoupe(): boolean { return this.azV < ENTIERE; }
-  tourne(dx: number, dy: number): void { this.az = Math.min(1.62, Math.max(-0.5, this.az - dx * 0.006)); this.el = Math.min(0.6, Math.max(-0.25, this.el + dy * 0.005)); }
+  /** La tête suit le doigt : vers la droite, elle se tourne vers la droite. */
+  tourne(dx: number, dy: number): void { this.az = Math.min(1.62, Math.max(-0.5, this.az + dx * 0.006)); this.el = Math.min(0.6, Math.max(-0.25, this.el + dy * 0.005)); }
   zoome(k: number): void { this.zoom = Math.min(2.4, Math.max(0.7, this.zoom * k)); }
   /** Anneau posé là où ça se joue. */
   repere(p: P2 | null): void { this.anneau.visible = !!p; if (p) this.anneau.position.set(p[0], p[1], -0.5); }
@@ -89,9 +90,11 @@ export class Decor {
     const k = 1 - Math.exp(-dt * 6); this.azV += (this.az - this.azV) * k; this.elV += (this.el - this.elV) * k;
     const { w, h } = this.taille, c = this.cadre, face = Math.min(1, Math.max(0, (this.azV - 0.75) / 0.6));
     // Hauteur et largeur à garder visibles dans la zone libre, en centimètres.
-    const H = 17.5 + face * 4, W = 15.5 + face * 1.5, fw = w * c.w, fh = h * c.h, cm = Math.max(H / fh, W / fw) / this.zoom;
+    const H = 17.5 + face * 7.5, W = 15.5 + face * 2.5, fw = w * c.w, fh = h * c.h, cm = Math.max(H / fh, W / fw) / this.zoom;
     const f = Math.tan((this.cam.fov * Math.PI) / 360), D = (cm * h) / 2 / f;
-    const cible = new Vector3(1.1 - face * 1, -1.6 + face * 4, 0);
+    const cible = new Vector3(1.1 - face * 1, -1.6 + face * 5.7, 0);
+    // De face, la lumière vient de devant : sinon l'ombre du nez barre le visage.
+    this.soleil.position.set(16 + face * 18, 26, -30 + face * 18);
     const d = new Vector3(Math.sin(this.azV) * Math.cos(this.elV), Math.sin(this.elV), -Math.cos(this.azV) * Math.cos(this.elV));
     this.cam.position.copy(cible).addScaledVector(d, D); this.cam.lookAt(cible); this.cam.aspect = w / h; this.cam.near = Math.max(1, D - 60); this.cam.far = D + 320;
     this.cam.setViewOffset(w, h, w / 2 - (c.x + c.w / 2) * w, h / 2 - (c.y + c.h / 2) * h, w, h); this.cam.updateProjectionMatrix();

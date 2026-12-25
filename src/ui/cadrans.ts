@@ -13,6 +13,8 @@ function poly(g: CanvasRenderingContext2D, p: P[]): void { g.beginPath(); for (c
 
 export class Cadrans {
   private l = toile(); private p = toile(); private c = toile();
+  /** Couleur de peau du visage choisi. */
+  peau = '#ffcfa6';
   readonly el: HTMLElement; private legendes: HTMLElement[] = [];
   constructor() {
     const bloc = (c: HTMLCanvasElement, t: string): HTMLElement => { const s = h('span', { class: 'dit' }); this.legendes.push(s); return h('div', { class: 'cadran' }, c, h('b', {}, t), s); };
@@ -23,7 +25,7 @@ export class Cadrans {
   /** Lèvres de face, à l'échelle : la hauteur et la largeur du trou sont celles du modèle. */
   levres(p: Pose, etire: number, sourire: number): void {
     const g = this.l[1], k = 24, X = (z: number): number => D / 2 + z * k, L = levres(p, etire, sourire), Y = (y: number): number => D / 2 - (y - L.yc) * k;
-    rond(g, '#ffcfa6');
+    rond(g, this.peau);
     const tour = (de: number, a: number, src: Float32Array): P[] => Array.from({ length: 25 }, (_, i): P => {
       const t = (i / 24) * Math.PI, q = Math.PI / 2 - t; let y = 0, z = 0, r = de === 1 ? 9 : 0;
       for (let j = de; j <= a; j++) { const [, yy, zz] = pointLevre(src, L, j, Math.abs(q)), d = Math.hypot(yy - L.yc, zz); if (de === 1 ? d < r : d > r) { r = d; y = yy; z = zz; } }

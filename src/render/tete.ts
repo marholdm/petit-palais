@@ -1,9 +1,10 @@
-import { BufferAttribute, CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three';
+import { type MeshPhysicalMaterial, CatmullRomCurve3, TubeGeometry, Vector3, BufferAttribute, CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ligne, section, type P2, type Pose } from '../pose.ts';
 import { cheveux } from './cheveux.ts';
 import { doux, Nappe, Piece } from './formes.ts';
 import { C } from './palette.ts';
+import { VISAGES, type Visage } from './visages.ts';
 
 /** Fabrique une matière plastique d'une couleur donnée. */
 export type Matiere = (hex: string, o?: { rugueux?: number; mat?: boolean }) => Material;
@@ -11,6 +12,8 @@ export type Matiere = (hex: string, o?: { rugueux?: number; mat?: boolean }) => 
 // Habillage de la tête (peau, crâne, nez, cou) : proportions d'un adulte, dessin simplifié.
 const CENTRE: P2 = [-0.6, 1];
 const LARGE = 7.2;
+/** Rondeur de la tête d'un côté à l'autre : 1 donne une ellipse, moins donne une boîte. */
+const ROND = 0.84;
 /** Profil de la tête sans le nez. Le menton est donné mâchoire presque fermée. */
 const PROFIL: P2[] = [
   [6.35, 1.6], [6.5, 3], [6.55, 4.6], [6.8, 6], [6.9, 7.6], [6.3, 9.4], [4.9, 11], [2.7, 12], [0, 12.2], [-3, 11.7], [-5.9, 10.2], [-7.8, 7.8], [-8.5, 5], [-8.2, 2.2], [-7.4, -0.4], [-6.6, -2.6],
@@ -35,6 +38,8 @@ function machoire(p: P2, J: Float32Array, k = 1): P2 {
 }
 
 const TETE: P2[] = doux([...PROFIL, [-4.6, -4.4], [-1, -5.4], [2, -5.6], ...[...MENTON].reverse()], 2);
+/** La tête se resserre des pommettes au menton. */
+const largeur = (y: number): number => 1 - 0.21 * lisse(4, -6, y);
 const angle = (p: P2): number => Math.atan2(p[1] - CENTRE[1], p[0] - CENTRE[0]);
 /** Rayon du profil dans une direction. */
 function rayon(a: number): number {
@@ -51,10 +56,10 @@ function rayon(a: number): number {
 const N_A = 144, N_B = 34;
 const RAYONS = Array.from({ length: N_A + 1 }, (_, i) => rayon((i / N_A) * Math.PI * 2));
 const rayonVite = (a: number): number => { const t = (((a / (Math.PI * 2)) % 1) + 1) % 1 * N_A, i = Math.floor(t); return RAYONS[i] + (RAYONS[i + 1] - RAYONS[i]) * (t - i); };
-const plat = (b: number): number => Math.cos(b) ** 0.72;
+const plat = (b: number): number => Math.cos(b) ** ROND;
 /** Avant du visage, à une hauteur et une largeur données. */
 export function visageX(y: number, z: number): number {
-  const k = plat(Math.asin(Math.min(0.999, Math.abs(z) / LARGE)));
+  const k = plat(Math.asin(Math.min(0.999, Math.abs(z) / (LARGE * largeur(y)))));
   let lo = 0, hi = 14;
   for (let i = 0; i < 26; i++) {
     const m = (lo + hi) / 2, dx = m, dy = y - CENTRE[1];
@@ -115,12 +120,16 @@ export class Tete {
   readonly coupe = new Group();
   readonly pieces: Record<'crane' | 'machoire' | 'maxillaire' | 'voile' | 'langue' | 'epiglotte' | 'levreH' | 'levreB' | 'cheveux', Piece>;
   readonly corde: Mesh;
+  private chignon: Piece; private pli: Piece; private nuque: Piece;
   private dentsBas: Group[] = [];
   private incisive: Piece; private racine: Piece; private osMenton: Piece; private creux: Piece[];
   private nappes: Record<'langue' | 'levreH' | 'levreB' | 'voile' | 'paroi' | 'sol' | 'joue' | 'bouche', Nappe>;
   private peau: Nappe; private peauBase: Float32Array;
   private trouP: { x: number; y: number; z: number }[] = [];
   private jAvant = '';
+  /** Ce qui change d'un visage à l'autre. */
+  private habits: Mesh[] = [];
+  private peaux: MeshPhysicalMaterial[] = [];
   glotte: P2 = [0, 0];
   /** Étirement des lèvres sur les côtés, pour les voyelles à lèvres étirées. */
   etire = 1;
@@ -139,6 +148,10 @@ export class Tete {
     this.creux = [0, 1].map(() => P(C.fond, { fond: 0.02, bord: 0.01, z: 0.03, ombre: false }));
     this.osMenton = P(C.os, { fond: 0.1, bord: 0.12, z: -0.06 });
     this.incisive.trace(doux([[4.72, 0], [5.18, -0.72], [5.39, -0.72], [5.44, 0], [5.34, 1.05], [5.1, 1.25], [4.88, 0.9]], 1));
+    this.chignon = P(C.cheveux, { fond: 0.3, bord: 0.16 }); this.chignon.trace(Array.from({ length: 60 }, (_, i): P2 => { const a = (i / 60) * Math.PI * 2; return [-3.4 + 2.4 * Math.cos(a), 13 + 2.11 * Math.sin(a)]; }));
+    // Tissu du foulard devant le cou.
+    this.pli = P(C.cheveux, { fond: 0.3, bord: 0.12 }); this.pli.trace(doux([[1.95, -6.5], [1.45, -7], [1.3, -8], [1.05, -9.4], [1.1, -12], [2.7, -12], [2.1, -9.4], [2.15, -8], [2.35, -7]], 1));
+    this.nuque = P(C.cheveux, { fond: 0.3, bord: 0.12 }); this.nuque.trace([[-6.5, -1.6], [-6.4, -4.2], [-6.6, -7], [-7.2, -12], [-8.8, -12], [-7.6, -8], [-7.25, -5], [-7.6, -2.6], [-7.95, -1.2]]);
     this.decor(P);
 
     this.nappes = { langue: new Nappe(37, 9), levreH: new Nappe(33, ROUGE + 1), levreB: new Nappe(33, ROUGE + 1), voile: new Nappe(6, 6), paroi: new Nappe(12, 6), sol: new Nappe(17, 5), joue: new Nappe(9, 5), bouche: new Nappe(65, 7 + 9 - ROUGE) };
@@ -157,8 +170,9 @@ export class Tete {
       [this.nappes.sol, C.gorge], [this.nappes.joue, C.fond], [this.nappes.bouche, C.peau], [palais, '#ffab97'],
     ];
     this.deux(this.peau.geo, this.peauTrouee(), false);
-    for (const [n, c] of couleur) this.deux(n.geo, m(c, { mat: c === C.gorge || c === C.fond }), n !== this.nappes.joue && n !== this.nappes.paroi);
-    this.visage();
+    for (const [n, c] of couleur) this.deux(n.geo, m(c, { mat: c === C.gorge || c === C.fond }), n !== this.nappes.joue && n !== this.nappes.paroi && n !== this.nappes.bouche);
+    this.cou();
+    this.habille(VISAGES[0]);
     this.dents();
     const fond = (c: string, l: number, h: number, x: number, y: number, z: number): void => { const g = new PlaneGeometry(l, h); g.translate(x, y, z); this.deux(g, this.mat(c, { mat: true }), false); };
     fond(C.gorge, 3.6, 8, -1.8, -8.2, 2.1); fond(C.fond, 6, 4.4, 0.8, -1.1, 3.6);
@@ -175,21 +189,22 @@ export class Tete {
   }
   /** Peau du visage, trouée autour de la bouche : le raccord avec les lèvres bouge à part. */
   private peauTrouee(): Material {
-    const m = this.mat(C.peau).clone(), B = BOUCHE;
+    const m = this.mat(C.peau).clone() as MeshPhysicalMaterial, B = BOUCHE; this.peaux.push(this.mat(C.peau) as MeshPhysicalMaterial, m);
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aBase; varying vec3 vBase;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBase = aBase;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBase;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         { float dy = vBase.y - (${B.y.toFixed(2)}); vec2 e = vec2(dy / (dy > 0. ? ${B.haut.toFixed(2)} : ${B.bas.toFixed(2)}), vBase.z / ${B.z.toFixed(2)}); if (vBase.x > 2. && dot(e, e) < .985) discard;
           // Rien ne barre la narine : le nez recouvre cet endroit.
-          if (vBase.x > 2. && vBase.y > 1.95 && vBase.y < 4.2 && vBase.z < 1.) discard;
+          if (vBase.x > 2. && vBase.y > 1.95 && vBase.y < 3.9 && vBase.z < .55) discard;
           // Le dessous de la tête s'arrête où le cou commence.
-          if (vBase.y < -3.6 && vBase.x < 2.2 && vBase.x > -6.3 && vBase.z < 4.1) discard; }`);
+          if (vBase.y < -3.6 && vBase.x < 2.2 && vBase.x > -6.3 && vBase.z < 3.4) discard; }`);
     };
     return m;
   }
   private pointPeau(i: number, j: number): [number, number, number] {
     const a = (i / N_A) * Math.PI * 2, b = (j / (N_B - 1)) * (Math.PI / 2 - 0.02), k = plat(b) * RAYONS[i];
-    return [CENTRE[0] + k * Math.cos(a), CENTRE[1] + k * Math.sin(a), LARGE * Math.sin(b)];
+    const y = CENTRE[1] + k * Math.sin(a);
+    return [CENTRE[0] + k * Math.cos(a), y, LARGE * largeur(y) * Math.sin(b)];
   }
   /** Voûte du palais dur, fixe. */
   private palais(): Nappe {
@@ -210,35 +225,64 @@ export class Tete {
     }
     const fosse = new Piece(this.mat(C.nez, { mat: true }), { fond: 0.2, bord: 0.05, z: 1.15, ombre: false }); fosse.trace(doux([...FOSSE, [7.6, 1.9], ...SOL_NEZ, [-1.2, 1.2]], 1)); this.coupe.add(fosse.mesh);
   }
-  /** Œil, oreille, nez, cou, cheveux. */
-  private visage(): void {
+  /** Cou : demi-cylindre entre la gorge et la nuque. `ecart` l'élargit, pour un tissu posé dessus. */
+  private tube(haut: number, ecart: (y: number, t: number) => number): BufferGeometry {
+    const cou = new Nappe(20, 34), av = doux([[3.1, -4.6], ...COU_AV], 2, false), ar = doux([[-6.2, -3], ...COU_AR], 2, false);
+    const x0 = (l: P2[], yy: number): number => { for (let i = 0; i < l.length - 1; i++) if (yy <= l[i][1] && yy >= l[i + 1][1]) return l[i][0] + ((l[i + 1][0] - l[i][0]) * (yy - l[i][1])) / (l[i + 1][1] - l[i][1] || 1); return yy > l[0][1] ? l[0][0] : l[l.length - 1][0]; };
+    for (let i = 0; i < 20; i++) { const yy = haut - (i / 19) * (12 + haut), a = x0(av, yy), b = x0(ar, yy); for (let j = 0; j < 34; j++) { const t = (j / 33) * Math.PI, e = ecart(yy, t); cou.met(i, j, (a + b) / 2 + ((a - b) / 2 + e) * Math.cos(t), yy, (4.2 + e) * Math.sin(t)); } }
+    cou.fini(); return cou.geo;
+  }
+  private cou(): void { this.deux(this.tube(-3.4, () => 0), this.mat(C.peau)); }
+  /** Change de visage : peau, yeux, nez, coiffure, accessoires. Ce qui sert à parler ne bouge pas. */
+  habille(v: Visage): void {
+    for (const m of this.habits) { m.removeFromParent(); m.geometry.dispose(); } this.habits = [];
+    for (const m of this.peaux) m.color.set(v.peau);
     const boule = (rx: number, ry: number, rz: number): SphereGeometry => { const g = new SphereGeometry(1, 28, 20); g.scale(rx, ry, rz); return g; };
-    const pose = (g: BufferGeometry, c: string, px: number, py: number, pz: number): void => { g.computeVertexNormals(); g.translate(px, py, pz); this.deux(g, this.mat(c)); };
+    const met = (g: BufferGeometry, m: Material): void => { this.habits.push(...this.deux(g, m)); };
+    const pose = (g: BufferGeometry, c: string, px: number, py: number, pz: number): void => { g.computeVertexNormals(); g.translate(px, py, pz); met(g, this.mat(c)); };
     /** Pose un élément à plat sur la peau : il en suit la pente. */
-    const surPeau = (g: BufferGeometry, c: string, py: number, pz: number, sort = 0): void => { const e = 0.3; g.rotateY(Math.atan2(visageX(py, pz + e) - visageX(py, pz - e), 2 * e)); pose(g, c, visageX(py, pz) + sort, py, pz); };
-    const y = 5, z = 2.7, x = visageX(y, z);
-    pose(boule(0.4, 1.05, 0.86), '#ffffff', x - 0.08, y, z);
-    pose(boule(0.36, 0.8, 0.62), C.encre, x + 0.13, y - 0.02, z - 0.06);
-    pose(boule(0.12, 0.25, 0.21), '#ffffff', x + 0.45, y + 0.29, z - 0.22);
-    pose(boule(0.08, 0.11, 0.1), '#ffffff', x + 0.46, y - 0.34, z + 0.14);
-    // Sourcils en arc et joues hautes : un air content.
-    const s = new TorusGeometry(0.95, 0.15, 10, 22, Math.PI * 0.62); s.rotateZ(Math.PI * 0.19); s.rotateY(-Math.PI / 2); surPeau(s, C.sourcil, 6.15, z + 0.1, 0.22);
-    surPeau(boule(0.1, 0.62, 0.86), '#ff9f8f', 2.35, 4.3, 0.02);
-    pose(boule(1.35, 1.75, 0.55), C.peau, -1, 2.6, LARGE - 0.05); pose(boule(0.8, 1.15, 0.3), '#ffb08a', -0.8, 2.6, LARGE + 0.4);
-    // Nez : dôme bâti sur son profil.
-    const nez = new Nappe(40, 10), c: P2 = [6.7, 3], bord = doux([...NEZ, [6.4, 1.75], [6.3, 5.2]], 2);
+    const pente = (py: number, pz: number): number => Math.atan2(visageX(py, pz + 0.3) - visageX(py, pz - 0.3), 0.6);
+    const surPeau = (g: BufferGeometry, c: string, py: number, pz: number, sort = 0): void => { g.rotateY(pente(py, pz)); pose(g, c, visageX(py, pz) + sort, py, pz); };
+    // Yeux
+    const y = 4.55, z = 2.55, x = visageX(y, z);
+    surPeau(boule(0.42, 1.22, 1.08), '#fffdf8', y, z, -0.06);
+    surPeau(boule(0.4, 0.98, 0.86), v.iris, y - 0.08, z - 0.08, 0.1);
+    surPeau(boule(0.36, 0.7, 0.6), '#1d1830', y - 0.08, z - 0.1, 0.2);
+    // Paupière : une calotte de peau sur le haut de l'œil.
+    const lid = new SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.27); lid.scale(0.62, 1.32, 1.18); surPeau(lid, v.peau, y - 0.02, z, 0);
+    pose(boule(0.12, 0.27, 0.24), '#ffffff', x + 0.56, y + 0.3, z - 0.36);
+    if (v.cils) for (const [a, l] of [[0.35, 0.5], [0.72, 0.56], [1.08, 0.5]]) { const g = new CapsuleGeometry(0.075, l, 4, 8); g.rotateX(Math.PI / 2 - a); surPeau(g, '#1d1830', y + 1.36 * Math.sin(a), z + 1.24 * Math.cos(a), 0.12); }
+    const s = new TorusGeometry(1.5, 0.17, 10, 22, Math.PI * 0.36); s.rotateZ(Math.PI * 0.32); s.translate(0, -1.5, 0); s.rotateY(-Math.PI / 2); s.rotateX(0.06); surPeau(s, v.sourcil, 6.75, z + 0.1, 0.1);
+    // Joues, oreilles
+    surPeau(boule(0.2, 0.62, 0.9), v.joue, 2.15, 4, -0.08);
+    if (v.taches) for (const [dy, pz] of [[3.1, 2.5], [2.75, 3.1], [3.2, 3.6], [2.6, 2.2], [3.05, 4.4]]) surPeau(boule(0.06, 0.12, 0.13), '#d98a5f', dy, pz, 0);
+    if (!v.coiffe.foulard) { pose(boule(1.3, 1.7, 0.55), v.peau, -1, 2.6, LARGE - 0.05); pose(boule(0.75, 1.1, 0.3), v.joue, -0.8, 2.6, LARGE + 0.38); }
+    if (v.boucle) pose(boule(0.42, 0.42, 0.42), v.boucle, -0.7, 0.75, LARGE + 0.25);
+    if (v.appareil) {
+      const g = new CapsuleGeometry(0.42, 1.5, 8, 16); g.rotateZ(-0.25); pose(g, v.appareil, -2.35, 3.4, LARGE + 0.35);
+      const t = new TorusGeometry(1.25, 0.1, 8, 24, Math.PI * 0.8); t.rotateZ(0.1); pose(t, v.appareil, -1.1, 3.5, LARGE + 0.5); pose(boule(0.32, 0.36, 0.25), v.appareil, -0.35, 2.7, LARGE + 0.72);
+    }
+    if (v.lunettes) {
+      const g = new TorusGeometry(1.72, 0.15, 12, 44); g.rotateY(Math.PI / 2); g.rotateY(pente(y, z) * 0.6); pose(g, v.lunettes, x + 0.85, y - 0.1, z);
+      const p = new CapsuleGeometry(0.13, 0.9, 6, 10); p.rotateX(Math.PI / 2); pose(p, v.lunettes, 7.55, y + 0.3, 0.45);
+// Les branches longent la tempe jusqu'à l'oreille.
+      const l = [4.25, 5, 5.7, 6.3, 6.75].map((w, i) => new Vector3(visageX(y + 0.2, w) + (i ? 0.25 : 0.55), y + 0.2, w + 0.25)); l.push(new Vector3(-0.9, y + 0.1, LARGE + 0.3));
+      met(new TubeGeometry(new CatmullRomCurve3(l), 40, 0.13, 10), this.mat(v.lunettes));
+    }
+    // Nez : dôme bâti sur son profil, fin en haut, plus large aux narines.
+    const nez = new Nappe(40, 12), c: P2 = [6.7, 3], bord = doux([...NEZ, [6.4, 1.75], [6.3, 5.2]], 2);
     for (let i = 0; i < 40; i++) {
       const p = bord[Math.floor(((i % 39) / 39) * bord.length)];
-      for (let j = 0; j < 10; j++) { const b = (j / 9) * (Math.PI / 2), k = Math.cos(b) ** 0.85; nez.met(i, j, c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k, 1.45 * Math.sin(b)); }
+      for (let j = 0; j < 12; j++) { const b = (j / 11) * (Math.PI / 2), k = Math.cos(b) ** 0.85, py = c[1] + (p[1] - c[1]) * k; nez.met(i, j, c[0] + (p[0] - c[0]) * k, py, (0.6 + (v.nez - 0.6) * lisse(4.8, 2.6, py)) * Math.sin(b)); }
     }
-    nez.fini(); this.deux(nez.geo, this.mat(C.peau));
-    // Cou : demi-cylindre entre la gorge et la nuque.
-    const cou = new Nappe(14, 22), av = doux([[3.1, -4.6], ...COU_AV], 2, false), ar = doux([[-6.2, -3], ...COU_AR], 2, false);
-    const x0 = (l: P2[], yy: number): number => { for (let i = 0; i < l.length - 1; i++) if (yy <= l[i][1] && yy >= l[i + 1][1]) return l[i][0] + ((l[i + 1][0] - l[i][0]) * (yy - l[i][1])) / (l[i + 1][1] - l[i][1] || 1); return yy > l[0][1] ? l[0][0] : l[l.length - 1][0]; };
-    for (let i = 0; i < 14; i++) { const yy = -3.4 - (i / 13) * 8.6, a = x0(av, yy), b = x0(ar, yy); for (let j = 0; j < 22; j++) { const t = (j / 21) * Math.PI; cou.met(i, j, (a + b) / 2 + ((a - b) / 2) * Math.cos(t), yy, 4.9 * Math.sin(t)); } }
-    cou.fini(); this.deux(cou.geo, this.mat(C.peau));
-    const { nappe, coupe } = cheveux((a, k) => { const r = k * rayonVite(a); return [CENTRE[0] + r * Math.cos(a), CENTRE[1] + r * Math.sin(a), LARGE * Math.sqrt(Math.max(0, 1 - k ** (2 / 0.72)))]; });
-    this.deux(nappe.geo, this.mat(C.cheveux)); this.pieces.cheveux.trace(coupe);
+    nez.fini(); met(nez.geo, this.mat(C.peau));
+    // Coiffure
+    const { nappe, coupe } = cheveux((a, k) => { const r = k * rayonVite(a), py = CENTRE[1] + r * Math.sin(a); return [CENTRE[0] + r * Math.cos(a), py, LARGE * largeur(py) * Math.sqrt(Math.max(0, 1 - k ** (2 / ROND)))]; }, v.coiffe);
+    const tissu = this.mat(v.cheveux, { rugueux: v.coiffe.foulard ? 0.75 : 0.55 });
+    met(nappe.geo, tissu); this.pieces.cheveux.mesh.material = this.chignon.mesh.material = this.pli.mesh.material = this.nuque.mesh.material = tissu; this.pieces.cheveux.trace(coupe);
+    this.chignon.mesh.visible = !!v.coiffe.chignon; this.pli.mesh.visible = this.nuque.mesh.visible = !!v.coiffe.foulard;
+    if (v.coiffe.chignon) { const g = new SphereGeometry(2.4, 40, 24, 0, Math.PI); g.scale(1, 0.88, 1); g.translate(-3.4, 13, 0); met(g, tissu); }
+    if (v.coiffe.foulard) met(this.tube(-4.6, (yy, t) => 0.75 + 0.9 * lisse(-7, -12, yy) + 0.13 * Math.sin(yy * 3.2 + t * 2)), tissu);
   }
   private dents(): void {
     const bas = (): Group => { const g = new Group(); this.dentsBas.push(g); return g; };
@@ -292,7 +336,7 @@ export class Tete {
         // On suit la surface du visage ; l'avancée des lèvres s'efface en s'éloignant.
         const t = j / 6, y0 = b[1] + (t0.y - b[1]) * t, z = b[2] + (t0.z - b[2]) * t, x0 = j === 6 ? t0.x : visageX(y0, z);
         const m = machoire([x0, y0], J, suitMachoire(x0, y0)), k = lisse(0, 1, t);
-        const x = m[0] + (b[0] - m[0]) * (j === 0 ? 1 : 0) + (j === 0 ? 0 : ecart * (1 - k) ** 1.6), y = b[1] + (m[1] - b[1]) * k + (y0 - b[1]) * (t - k) * 0;
+        const x = x0 + (m[0] - x0) * k + ecart * (1 - k) ** 1.6, y = y0 + (m[1] - y0) * k;
         N.bouche.met(i, j + 9 - ROUGE, x, y, z);
         if (i === 0) bordP[0].push([x, y]); if (i === 64) bordP[1].push([x, y]);
       }

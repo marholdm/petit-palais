@@ -68,7 +68,7 @@ python export.py      # écrit src/data/bouche.json
 
 - `src/sons.ts` : les fiches (textes, sources). `src/sources.ts` : les références.
 - `src/pose.ts` : les formes et le mélange entre deux sons.
-- `src/render/tete.ts` : la tête en coupe et de face. `cheveux.ts` : la coiffure. `air.ts` : le trajet de l'air. `scene.ts` : décor, caméra.
+- `src/render/tete.ts` : la tête en coupe et de face. `visages.ts` : les six visages au choix. `cheveux.ts` : les coiffures. `air.ts` : le trajet de l'air. `scene.ts` : décor, caméra.
 - `src/ui/cadrans.ts` : lèvres, palais, cordes vocales. `src/studio.ts` : enregistrement.
 - `src/app.ts` : l'interface et l'enchaînement des gestes.
 
