@@ -3,26 +3,107 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Petit Palais : vois comment ta bouche fabrique les sons</title>
+    <title>Les 36 sons du français en 3D : voyelles et consonnes | Petit Palais</title>
     <meta name="claude:search" content="Petit Palais : les 36 sons du français montrés en 3D, façon jouet. On touche un son (ou, ch, r, on…) et une tête coupée en deux montre la langue, les lèvres, le palais mou, les cordes vocales et le trajet de l'air. On peut ralentir, comparer deux sons ou passer de face. Atlas de phonétique articulatoire, orthophonie, prononciation, French pronunciation, IPA chart." />
-    <meta name="description" content="Langue, lèvres, palais, cordes vocales : les 36 sons du français en 3D, d'après des IRM et des études de phonétique." />
+    <meta name="description" content="Vois comment ta bouche fabrique les voyelles et les consonnes : langue, lèvres, palais et cordes vocales en 3D, d'après des IRM. Gratuit, sans inscription." />
+    <link rel="canonical" href="https://palais.marhold.fr/" />
     <meta name="theme-color" content="#4a44d4" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Petit Palais" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:url" content="https://palais.marhold.fr/" />
+    <meta property="og:title" content="Petit Palais : vois comment ta bouche fabrique les sons" />
+    <meta property="og:description" content="Les 36 sons du français en 3D : langue, lèvres, palais, cordes vocales." />
+    <meta property="og:image" content="https://palais.marhold.fr/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Une tête en 3D coupée en deux : on voit la langue, le palais et le trajet de l'air." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "WebSite", "@id": "https://palais.marhold.fr/#site", "name": "Petit Palais", "alternateName": "Petit Palais, les sons du français en 3D", "url": "https://palais.marhold.fr/", "inLanguage": "fr" },
+          {
+            "@type": ["WebApplication", "LearningResource"],
+            "name": "Petit Palais",
+            "url": "https://palais.marhold.fr/",
+            "image": "https://palais.marhold.fr/og.jpg",
+            "description": "Les 36 sons du français en 3D : on voit bouger la langue, les lèvres, le palais et les cordes vocales.",
+            "inLanguage": "fr",
+            "applicationCategory": "EducationalApplication",
+            "learningResourceType": "Simulation interactive",
+            "teaches": "La formation des voyelles et des consonnes du français",
+            "operatingSystem": "Tous",
+            "browserRequirements": "JavaScript et WebGL",
+            "isAccessibleForFree": true,
+            "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+          }
+        ]
+      }
+    </script>
+    <!-- La présentation (#presentation) se lit sans JavaScript ; avec, elle est masquée avant le premier affichage. -->
+    <script>document.documentElement.classList.add('js');</script>
+    <script>
+      // Script introuvable, navigateur trop ancien ou 3D refusée : on le dit, et on montre la présentation avec les fiches.
+      addEventListener('error', function (e) {
+        var c = document.documentElement.classList; if (c.contains('ready') || (e.target !== window && e.target.tagName !== 'SCRIPT')) return;
+        c.remove('js'); var m = document.getElementById('boot-mot'); m.className = 'echec'; m.textContent = "La 3D ne démarre pas dans ce navigateur. Essaie avec un autre, à jour, ou lis les fiches ci-dessous.";
+      }, true);
+    </script>
+    <!-- Écran de chargement : tout est ici, pour s'afficher avant le reste. -->
     <style>
       html, body { margin: 0; background: #4a44d4; }
-      #boot { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 20px; background: #4a44d4; color: #fff3df; font: 500 19px/1.4 'Fredoka Variable', system-ui, sans-serif; text-align: center; transition: opacity .35s, visibility .35s; }
-      #boot b { font-size: clamp(46px, 11vw, 84px); line-height: .9; font-weight: 640; letter-spacing: -.025em; color: #e6f25c; }
+      #boot { position: fixed; inset: 0; z-index: 60; overflow: auto; display: grid; align-content: safe center; justify-items: center; gap: 24px; padding: 24px 20px; box-sizing: border-box; background: #4a44d4; color: #fff3df; font: 450 19px/1.4 'Fredoka Variable', system-ui, sans-serif; text-align: center; transition: opacity .35s, visibility .35s; }
       .ready #boot { opacity: 0; visibility: hidden; }
+      #boot h1 { margin: 0; font-size: clamp(46px, 11vw, 84px); line-height: .9; font-weight: 640; letter-spacing: -.025em; color: #e6f25c; }
+      #boot p { margin: 0; max-width: 34ch; text-wrap: balance; }
+      #boot a { color: inherit; text-underline-offset: 4px; }
+      #boot .besoin { padding: 14px 20px; border-radius: 16px; background: #fff3df; color: #27235f; font-weight: 560; }
+      html:not(.js) #boot-mot:not(.echec), .js #presentation { display: none; }
+      #presentation { max-width: 640px; text-align: left; line-height: 1.5; }
+      #presentation h2 { margin: 26px 0 8px; font-size: 25px; line-height: 1.15; font-weight: 600; color: #e6f25c; }
+      #presentation p { max-width: none; margin: 0 0 12px; text-wrap: pretty; }
+      #presentation ul { margin: 0 0 12px; padding-left: 22px; } #presentation li { margin-bottom: 6px; }
+      /* Barre sans pourcentage : l'avancement réel n'est pas connu. Seule la position bouge, pour rester fluide pendant que la 3D se prépare. */
+      #boot-barre { width: min(240px, 70vw); height: 8px; border-radius: 4px; overflow: hidden; background: #27235f; }
+      #boot-barre::before { content: ''; display: block; width: 40%; height: 100%; border-radius: 4px; background: #e6f25c; animation: avance 1.4s ease-in-out infinite; will-change: transform; }
+      @keyframes avance { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #boot-barre::before { animation: none; } }
+      html:not(.js) #boot-barre { display: none; }
     </style>
   </head>
   <body>
-    <div id="boot"><b>Petit Palais</b><span id="boot-mot">On ouvre grand la bouche…</span><noscript>Petit Palais a besoin de JavaScript pour afficher la bouche en 3D.</noscript></div>
+    <div id="boot">
+      <h1>Petit Palais</h1>
+      <p id="boot-mot" role="status">Chargement…</p>
+      <div id="boot-barre" aria-hidden="true"></div>
+      <noscript><p class="besoin">Active JavaScript dans ton navigateur, puis recharge la page pour voir la bouche en 3D. Les fiches ci-dessous se lisent sans.</p></noscript>
+      <div id="presentation">
+        <p>Vois comment ta bouche fabrique les sons.</p>
+        <h2>Les 36 sons du français, vus de l'intérieur</h2>
+        <p>Petit Palais montre une tête en 3D, coupée en deux. Tu choisis un son et tu vois bouger les lèvres, la langue, le palais mou et les cordes vocales, avec le trajet de l'air. C'est gratuit et sans inscription.</p>
+        <h2>Les fiches</h2>
+        <ul>
+          <li><a href="./voyelles">Comment se forment les voyelles</a> : la langue, les lèvres et le passage du nez.</li>
+          <li><a href="./consonnes">Comment se forment les consonnes</a> : là où l'air est bloqué, et là où il frotte.</li>
+          <li><a href="./alphabet-phonetique">L'alphabet phonétique du français</a> : les 36 symboles, avec un mot pour chacun.</li>
+        </ul>
+        <h2>D'où viennent les images</h2>
+        <p>D'un modèle réglé sur les IRM d'un homme de langue allemande, puis adapté au français d'après des études de phonétique. Chaque fiche donne ses sources et dit ce qui varie d'une personne à l'autre.</p>
+        <p>Ce site aide à comprendre. Il ne remplace pas le travail avec un·e orthophoniste.</p>
+      </div>
+    </div>
     <div id="stage"><canvas id="scene" role="img" aria-label="Tête en 3D coupée en deux : on voit les lèvres, la langue, le palais et les cordes vocales bouger."></canvas><div id="scene-zone"></div></div>
     <main id="ui"></main>
     <div class="bord" aria-hidden="true"></div>
     <dialog id="apropos" aria-label="D'où viennent les images"></dialog>
     <dialog id="studio" aria-label="Studio voix"></dialog>
-    <script>addEventListener('error', function () { if (!document.documentElement.classList.contains('ready')) document.getElementById('boot-mot').textContent = "La 3D ne démarre pas dans ce navigateur. Essaie avec un autre, à jour."; });</script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
