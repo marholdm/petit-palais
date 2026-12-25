@@ -53,7 +53,7 @@ Les valeurs visées viennent du tableau 1 de Meunier (chapitre de phonétique ac
 - L'entrée du larynx, lissée en entonnoir.
 - La vitesse de l'air et des cordes vocales, très ralentie.
 
-Aucune forme n'a été comparée directement à des IRM de francophones, ni relue par un ou une orthophoniste. Pour aller plus loin : [IRM de 10 francophones, Isaieva et coll., 2021](https://www.nature.com/articles/s41597-021-01041-3).
+Aucune forme n'a été comparée directement à des IRM de francophones, ni relue par un·e orthophoniste. Pour aller plus loin : [IRM de 10 francophones, Isaieva et coll., 2021](https://www.nature.com/articles/s41597-021-01041-3).
 
 ## Refaire les formes
 

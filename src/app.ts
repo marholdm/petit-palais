@@ -9,7 +9,7 @@ import { charge, existe, joue } from './voix.ts';
 
 const FORME: Record<Forme, [string, string]> = {
   irm: ['Forme mesurée', "Position tirée d’un modèle réglé sur les IRM d’un homme de langue allemande, qui a ce son ou un son très proche."],
-  ajustee: ['Forme mesurée, puis ajustée au français', "Position mesurée par IRM, puis réglée pour que le son calculé ait les fréquences moyennes de cette voyelle chez des hommes francophones."],
+  ajustee: ['Forme mesurée, puis ajustée au français', "Position mesurée par IRM, puis réglée pour que le son calculé ait les fréquences moyennes de cette voyelle chez des personnes francophones."],
   deduite: ['Forme déduite', "Ce son n’a pas été mesuré tel quel : la position est adaptée d’un son voisin, en suivant les études citées."],
 };
 const RESPIRE: Air = { voie: 'nez', bloque: false, voix: false, cotes: false, frotte: false, respire: true };
@@ -103,10 +103,10 @@ export class App {
     const d = document.getElementById('apropos') as HTMLDialogElement;
     d.replaceChildren(h('form', { method: 'dialog' }, h('button', { class: 'rond', 'aria-label': 'Fermer', html: icon.cross })), h('h2', {}, "D’où viennent les images ?"),
       h('p', {}, "La langue, les lèvres, la mâchoire, le palais et la gorge viennent de VocalTractLab, un modèle 3D de Peter Birkholz. Il a été réglé sur les IRM d’un homme de langue allemande, qui tenait des voyelles et disait des syllabes."),
-      h('p', {}, 'Pour les voyelles françaises, la position a été réglée une deuxième fois, jusqu’à ce que le son calculé par le modèle ait les fréquences moyennes mesurées chez des hommes francophones. Certains sons ont été adaptés à partir d’un son voisin. Chaque fiche le précise.'),
+      h('p', {}, 'Pour les voyelles françaises, la position a été réglée une deuxième fois, jusqu’à ce que le son calculé par le modèle ait les fréquences moyennes mesurées chez des personnes francophones.'),
       h('h3', {}, 'Ce que ça ne montre pas'),
-      h('ul', {}, h('li', {}, "Une seule personne sert de modèle, et elle n’est pas francophone. Ta bouche est différente, et il y a souvent plusieurs façons de faire le même son."), h('li', {}, "Quand on parle, chaque son est influencé par ses voisins. Ici, chacun est montré seul ; les consonnes sont celles d’une syllabe en « a »."), h('li', {}, 'Le visage, le nez, le cerveau, les vertèbres et la face cachée du voile du palais sont dessinés pour se repérer, sans mesure.'), h('li', {}, "Les cordes vocales vibrent plus de cent fois par seconde : l’image est très ralentie.")),
-      h('p', {}, "Ce site aide à comprendre. Il ne remplace pas le travail avec un ou une orthophoniste."),
+      h('ul', {}, h('li', {}, "Une seule personne sert de modèle, et elle n’est pas francophone. Ta bouche est différente, et il y a souvent plusieurs façons de faire le même son."), h('li', {}, "Quand on parle, chaque son est influencé par ses voisins. Ici, chacun est montré seul ; la position des consonnes vient d’une syllabe en « a », alors que la voix les dit avec un petit « e » ou toutes seules."), h('li', {}, 'Le visage, les cheveux, le nez, le cerveau, les vertèbres et la face cachée du voile du palais sont dessinés pour se repérer, sans mesure.'), h('li', {}, "Les cordes vocales vibrent plus de cent fois par seconde : l’image est très ralentie.")),
+      h('p', {}, "Ce site aide à comprendre. Il ne remplace pas le travail avec un·e orthophoniste."),
       h('h3', {}, 'Sources'), h('ul', {}, ...Object.values(SOURCES).map((s) => h('li', {}, h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.court), `, ${s.titre}. ${s.note}`))),
       h('p', { class: 'mini' }, 'VocalTractLab est un logiciel libre (licence GPL 3). Petit Palais reprend ses données, sous la même licence.'));
     d.showModal(); d.scrollTop = 0;
