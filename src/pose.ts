@@ -18,18 +18,23 @@ export interface Pose {
   J: Float32Array;
   /** Voile du palais : 0 relevé (nez fermé), 1 abaissé. */
   op: Float32Array;
+  /** Demi-largeur du trou des lèvres (cm). Gardée à part pour glisser d'un son à l'autre : relue sur une forme intermédiaire, elle saute. */
+  lw: Float32Array;
 }
+/** Lèvres jointes : demi-largeur de la bouche (dessinée). */
+export const FERMEE = 1.35;
 export interface Mesures { gap: number; lip: number; dents: number; port: number; labdent: number; av: number }
 interface Brut { sons: Record<string, Record<string, number[]> & { op: number; at: [number, number]; top: [number, number]; m: Mesures }>; formants: Record<string, { cible: number[]; modele: number[]; irm: number[] }> }
 const D = brut as unknown as Brut;
-const CLES = ['T', 'U', 'L', 'V', 'W', 'F', 'E', 'Uv', 'A', 'C', 'J', 'op'] as const;
+const CLES = ['T', 'U', 'L', 'V', 'W', 'F', 'E', 'Uv', 'A', 'C', 'J', 'op', 'lw'] as const;
 
 const f = (a: number[], k: number): Float32Array => Float32Array.from(a, (v) => v * k);
 export const POSES: Record<string, Pose> = {};
 export const INFOS: Record<string, { at: [number, number]; top: [number, number]; m: Mesures }> = {};
 for (const [id, s] of Object.entries(D.sons)) {
   const p = {} as Pose;
-  for (const k of CLES) p[k] = k === 'op' ? Float32Array.of(s.op) : f(s[k], k === 'J' ? 1 : 0.01);
+  for (const k of CLES) if (k !== 'lw') p[k] = k === 'op' ? Float32Array.of(s.op) : f(s[k], k === 'J' ? 1 : 0.01);
+  p.lw = Float32Array.of(s.m.lip <= 0 ? FERMEE : Math.max(0.1, demiOuverture(p)));
   POSES[id] = p;
   INFOS[id] = { at: s.at, top: s.top, m: s.m };
 }

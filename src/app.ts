@@ -1,5 +1,6 @@
 import { copie, INFOS, melange, POSES, type Pose } from './pose.ts';
 import { Decor, type Air, type Vue } from './render/scene.ts';
+import { SOURIRE } from './render/tete.ts';
 import { differences, estBloque, GROUPES, nom, PAR_ID, SONS, type Forme, type Son } from './sons.ts';
 import { SOURCES } from './sources.ts';
 import { Cadrans } from './ui/cadrans.ts';
@@ -31,7 +32,7 @@ export class App {
   readonly decor: Decor; readonly cadrans = new Cadrans();
   private pose = copie(POSES.repos); private depart = copie(POSES.repos);
   private etapes: Etape[] = []; private k = 0; private te = 0; private actuel = 'repos';
-  private etire = 1; private etireDe = 1; private lent = false; private noms = true; private compare = false; private autre: string | null = null; private t = 0;
+  private etire = 1; private etireDe = 1; private sourire: number = SOURIRE.repos; private sourireDe: number = SOURIRE.repos; private lent = false; private noms = true; private compare = false; private autre: string | null = null; private t = 0;
   private ui: HTMLElement; private fiche: HTMLElement; private touches = new Map<string, HTMLElement>(); private etiquettes: HTMLElement[] = []; private barre!: Record<string, HTMLButtonElement>;
   private tailles: number[] = []; private scene: HTMLElement; manuel = false; son: Son | null = null;
 
@@ -123,7 +124,7 @@ export class App {
     else if (s.groupe === 'glisse') this.lance([{ pose: s.id, duree: 0.4, air }, { pose: s.id === 'w' || s.id === 'ɥ' ? 'i' : 'a', duree: 0.8, air: a }, { pose: s.id, duree: 1, air }]);
     else this.lance([{ pose: s.id, duree: 0.85, air }, { pose: 'a', duree: 0.75, air: a }, { pose: s.id, duree: 1, air }]);
   }
-  private lance(e: Etape[]): void { this.etapes = e; this.k = 0; this.te = 0; this.depart = copie(this.pose); this.etireDe = this.etire; this.decor.air = e[0].air; }
+  private lance(e: Etape[]): void { this.etapes = e; this.k = 0; this.te = 0; this.depart = copie(this.pose); this.etireDe = this.etire; this.sourireDe = this.sourire; this.decor.air = e[0].air; }
   private bascule(k: 'lent' | 'noms' | 'compare'): void {
     this[k] = !this[k]; this.barre[k].setAttribute('aria-pressed', String(this[k]));
     if (k === 'compare') { this.autre = null; this.decor.compare(null); for (const b of this.touches.values()) b.classList.remove('autre'); if (this.son) this.ecrit(); else if (this.compare) this.choisit('p'); }
@@ -153,13 +154,13 @@ export class App {
     const v = this.lent ? 0.28 : 1; this.t += dt * v; this.te += dt * v;
     const e = this.etapes[this.k];
     if (e) {
-      const m = Math.min(1, this.te / 0.32); const f = m * m * (3 - 2 * m); melange(this.pose, this.depart, POSES[e.pose], f); this.etire = this.etireDe + ((PAR_ID[e.pose]?.etire ?? 1) - this.etireDe) * f;
-      if (m < 1 || this.actuel !== e.pose) { this.decor.tete.etire = this.etire; this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, this.etire); this.cadrans.palais(this.pose, e.air.cotes); this.actuel = m >= 1 ? e.pose : ''; }
+      const m = Math.min(1, this.te / 0.32); const f = m * m * (3 - 2 * m); melange(this.pose, this.depart, POSES[e.pose], f); this.etire = this.etireDe + ((PAR_ID[e.pose]?.etire ?? 1) - this.etireDe) * f; this.sourire = this.sourireDe + ((e.pose === 'repos' ? SOURIRE.repos : SOURIRE.son) - this.sourireDe) * f;
+      if (m < 1 || this.actuel !== e.pose) { this.decor.tete.etire = this.etire; this.decor.tete.sourire = this.sourire; this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, this.etire, this.sourire); this.cadrans.palais(this.pose, e.air.cotes); this.actuel = m >= 1 ? e.pose : ''; }
       // Le bouchon ne s'ouvre et ne se ferme qu'en fin de geste.
       const suivant = this.etapes[this.k + 1];
       if (m > 0.75) this.decor.air = e.air;
-      if (suivant && this.te > e.duree) { this.k++; this.te = 0; this.depart = copie(this.pose); this.etireDe = this.etire; if (!suivant.air.bloque) this.decor.air = suivant.air; }
-    } else if (this.actuel === 'repos') { this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, 1); this.cadrans.palais(this.pose, false); this.actuel = 'fait'; }
+      if (suivant && this.te > e.duree) { this.k++; this.te = 0; this.depart = copie(this.pose); this.etireDe = this.etire; this.sourireDe = this.sourire; if (!suivant.air.bloque) this.decor.air = suivant.air; }
+    } else if (this.actuel === 'repos') { this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, 1, this.sourire); this.cadrans.palais(this.pose, false); this.actuel = 'fait'; }
     const s = this.son, la = !!s && !!e && e.pose === s.id && this.te > 0.3; this.decor.repere(la ? this.lieu(s) : null);
     this.decor.image(dt * v, this.pose);
     this.cadrans.cordes(this.decor.ouvertureGlotte, this.decor.air.voix, this.t);

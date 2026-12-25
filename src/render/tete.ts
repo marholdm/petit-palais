@@ -1,6 +1,6 @@
 import { BufferAttribute, CapsuleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { demiOuverture, ligne, section, type P2, type Pose } from '../pose.ts';
+import { ligne, section, type P2, type Pose } from '../pose.ts';
 import { cheveux } from './cheveux.ts';
 import { doux, Nappe, Piece } from './formes.ts';
 import { C } from './palette.ts';
@@ -63,31 +63,49 @@ export function visageX(y: number, z: number): number {
   return CENTRE[0] + lo;
 }
 
-/** Dents d'une demi-arcade : x, z, orientation, largeur, hauteur. Positions du locuteur mesuré. */
+/** Dents d'une demi-arcade : x, z, orientation, largeur, hauteur. Positions du locuteur mesuré ; les incisives tombent juste sur celles de la coupe. */
 const DENTS: [number, number, number, number, number][] = [
-  [5.12, 0.42, 0, 0.8, 0.8], [4.98, 1.14, 0.35, 0.64, 0.74], [4.62, 1.72, 0.75, 0.7, 0.82], [4.08, 2.08, 1.2, 0.66, 0.68], [3.42, 2.24, 1.35, 0.66, 0.62], [2.55, 2.4, 1.42, 0.98, 0.58], [1.5, 2.55, 1.46, 0.98, 0.54], [0.55, 2.7, 1.46, 0.86, 0.5],
+  [5.25, 0.42, 0, 0.8, 0.67], [5.06, 1.14, 0.35, 0.64, 0.66], [4.66, 1.72, 0.75, 0.7, 0.74], [4.08, 2.08, 1.2, 0.66, 0.68], [3.42, 2.24, 1.35, 0.66, 0.62], [2.55, 2.4, 1.42, 0.98, 0.58], [1.5, 2.55, 1.46, 0.98, 0.54], [0.55, 2.7, 1.46, 0.86, 0.5],
 ];
 
-export interface Levres { yc: number; w: number; recul: number }
+/** Rouge des lèvres : du bord intérieur au point 8 du profil. Au-delà, c'est la peau. */
+const ROUGE = 8;
+/** Coins de la bouche relevés (dessiné) : en plein au repos, à peine pendant les sons. */
+export const SOURIRE = { repos: 1, son: 0.3 };
+export interface Levres { yc: number; w: number; recul: number; sourire: number; ferme: boolean; U: Float32Array; L: Float32Array }
 /**
  * Lèvres vues de face. Leur profil au milieu et la largeur du trou viennent du modèle ;
  * entre les deux, le profil tourne autour de l'ouverture, qui est tracée en ellipse.
+ * Quand elles se touchent, le modèle les fait se traverser d'un millimètre : on les aplatit l'une contre l'autre.
+ * La coupe, la vue de face et le petit cadran partent tous de ce même profil.
  */
-export function levres(p: Pose, etire: number): Levres {
-  let u = 9, l = -9; for (let j = 1; j < 10; j++) { u = Math.min(u, p.U[j * 3 + 1]); l = Math.max(l, p.L[j * 3 + 1]); }
-  const w = demiOuverture(p) * etire;
-  return { yc: (u + l) / 2, w: w > 0.1 ? w : 1.35, recul: 0.35 + 0.62 * (w > 0.1 ? w : 1.35) };
+export function levres(p: Pose, etire: number, sourire = 0): Levres {
+  const U = p.U.slice(0, 30), L = p.L.slice(0, 30);
+  let u = 9, l = -9; for (let j = 1; j < 10; j++) { u = Math.min(u, U[j * 3 + 1]); l = Math.max(l, L[j * 3 + 1]); }
+  const yc = (u + l) / 2;
+  if (l > u) for (let j = 1; j < 10; j++) { U[j * 3 + 1] = Math.max(yc, U[j * 3 + 1]); L[j * 3 + 1] = Math.min(yc, L[j * 3 + 1]); }
+  const w = p.lw[0] * etire + 0.35 * sourire * (1 - lisse(0, 0.25, u - l));
+  return { yc, w, recul: 0.35 + 0.62 * w, sourire, ferme: u - l < 0.03, U, L };
 }
 export function pointLevre(src: Float32Array, L: Levres, j: number, a: number): [number, number, number] {
-  const x = src[j * 3], y = src[1 + j * 3] - L.yc, haut = Math.sign(y) || 1, s = Math.sin(a), c = Math.cos(a);
+  const x = src[j * 3], y = src[1 + j * 3] - L.yc, haut = Math.sign(y) || (src === L.L ? -1 : 1), s = Math.sin(a), c = Math.max(0, Math.cos(a));
   let mi = 9; for (let k = 1; k < 10; k++) mi = Math.min(mi, Math.abs(src[1 + k * 3] - L.yc));
   const ep = Math.abs(y) - mi; // épaisseur au-delà du bord du trou
-  const r = L.w + ep * (j < 2 ? 1 : 0.5);
-  return [x - L.recul * s * s * (1 - 0.35 * (j / 9)), L.yc + haut * (mi * c + ep * c ** 0.8), r * s];
+  const r = L.w + ep * (j < 2 ? 1 : 0.5), z = r * s;
+  return [x - L.recul * s * s * (1 - 0.35 * (j / 9)), L.yc + haut * (mi * c + ep * c ** 0.8) + L.sourire * 0.12 * z * z, z];
 }
 function fines(src: Float32Array, n: Nappe, L: Levres): void {
-  for (let i = 0; i < 33; i++) for (let j = 0; j < 10; j++) n.met(i, j, ...pointLevre(src, L, j, (i / 32) * (Math.PI / 2)));
+  for (let i = 0; i < 33; i++) for (let j = 0; j <= ROUGE; j++) n.met(i, j, ...pointLevre(src, L, j, (i / 32) * (Math.PI / 2)));
   n.fini();
+}
+/** Bande rouge posée sur la tranche d'une lèvre : la chair derrière a la couleur du reste du visage. */
+function bande(src: Float32Array): P2[] {
+  const p: P2[] = []; for (let j = 1; j <= ROUGE; j++) p.push([src[j * 3], src[j * 3 + 1]]);
+  const l = doux(p, 2, false), n = l.length, dedans = l.map((q, i): P2 => {
+    const a = l[Math.max(0, i - 1)], b = l[Math.min(n - 1, i + 1)], h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = 0.22 * lisse(0, 0.3, Math.min(i, n - 1 - i) / n) + 0.02, k = src[28] > src[4] ? 1 : -1;
+    return [q[0] - (k * (b[1] - a[1]) * e) / h, q[1] + (k * (b[0] - a[0]) * e) / h];
+  });
+  return [...l, ...dedans.reverse()];
 }
 
 export class Tete {
@@ -98,7 +116,7 @@ export class Tete {
   readonly pieces: Record<'crane' | 'machoire' | 'maxillaire' | 'voile' | 'langue' | 'epiglotte' | 'levreH' | 'levreB' | 'cheveux', Piece>;
   readonly corde: Mesh;
   private dentsBas: Group[] = [];
-  private incisive: Piece; private racine: Piece; private osMenton: Piece;
+  private incisive: Piece; private racine: Piece; private osMenton: Piece; private creux: Piece[];
   private nappes: Record<'langue' | 'levreH' | 'levreB' | 'voile' | 'paroi' | 'sol' | 'joue' | 'bouche', Nappe>;
   private peau: Nappe; private peauBase: Float32Array;
   private trouP: { x: number; y: number; z: number }[] = [];
@@ -106,6 +124,7 @@ export class Tete {
   glotte: P2 = [0, 0];
   /** Étirement des lèvres sur les côtés, pour les voyelles à lèvres étirées. */
   etire = 1;
+  sourire: number = SOURIRE.repos;
 
   constructor(private mat: Matiere) {
     const m = mat;
@@ -114,14 +133,15 @@ export class Tete {
       crane: P(C.chair, { fond: 0.4, bord: 0.14, max: 420 }), cheveux: P(C.cheveux, { fond: 0.3, bord: 0.16, max: 520 }),
       maxillaire: P(C.chair, { fond: 0.4, bord: 0.12 }), machoire: P(C.chair, { fond: 0.4, bord: 0.12, max: 320 }),
       voile: P(C.voile, { fond: 0.5, bord: 0.13, z: -0.02 }), langue: P(C.langue, { fond: 0.5, bord: 0.26, z: -0.03, max: 420 }),
-      epiglotte: P(C.epiglotte, { fond: 0.4, bord: 0.1, z: -0.04 }), levreH: P(C.levre, { fond: 0.3, bord: 0.14, z: -0.05 }), levreB: P(C.levre, { fond: 0.3, bord: 0.14, z: -0.05 }),
+      epiglotte: P(C.epiglotte, { fond: 0.4, bord: 0.1, z: -0.04 }), levreH: P(C.levre, { fond: 0.3, bord: 0.05, z: -0.1 }), levreB: P(C.levre, { fond: 0.3, bord: 0.05, z: -0.1 }),
     };
     this.incisive = P(C.dent, { fond: 0.3, bord: 0.08, z: -0.06 }); this.racine = P(C.dent, { fond: 0.3, bord: 0.08, z: -0.06 });
+    this.creux = [0, 1].map(() => P(C.fond, { fond: 0.02, bord: 0.01, z: 0.03, ombre: false }));
     this.osMenton = P(C.os, { fond: 0.1, bord: 0.12, z: -0.06 });
-    this.incisive.trace(doux([[4.72, 0], [5.22, -0.62], [5.42, -0.62], [5.54, 0], [5.4, 1.05], [5.12, 1.25], [4.88, 0.9]], 1));
+    this.incisive.trace(doux([[4.72, 0], [5.18, -0.72], [5.39, -0.72], [5.44, 0], [5.34, 1.05], [5.1, 1.25], [4.88, 0.9]], 1));
     this.decor(P);
 
-    this.nappes = { langue: new Nappe(37, 9), levreH: new Nappe(33, 10), levreB: new Nappe(33, 10), voile: new Nappe(6, 6), paroi: new Nappe(12, 6), sol: new Nappe(17, 5), joue: new Nappe(9, 5), bouche: new Nappe(65, 7) };
+    this.nappes = { langue: new Nappe(37, 9), levreH: new Nappe(33, ROUGE + 1), levreB: new Nappe(33, ROUGE + 1), voile: new Nappe(6, 6), paroi: new Nappe(12, 6), sol: new Nappe(17, 5), joue: new Nappe(9, 5), bouche: new Nappe(65, 7 + 9 - ROUGE) };
     this.peau = new Nappe(N_A + 1, N_B);
     this.peauBase = this.peau.pos;
     for (let i = 0; i <= N_A; i++) for (let j = 0; j < N_B; j++) { const p = this.pointPeau(i, j); this.peau.met(i, j, ...p); }
@@ -227,10 +247,10 @@ export class Tete {
     for (const [x, z, r, l, h] of DENTS) {
       const g = new RoundedBoxGeometry(r > 1 ? 0.78 : 0.34, h + 0.3, l * 0.96, 3, 0.14); g.rotateY(r); g.translate(x, -h / 2 + 0.12, z);
       this.deux(g, email);
-      const b = new RoundedBoxGeometry(r > 1 ? 0.74 : 0.3, h + 0.2, (r < 0.6 ? 0.8 : 0.96) * l, 3, 0.13); b.rotateY(r); b.translate(x - 0.22, -1.62 + h / 2 - 0.18, z * (r < 0.6 ? 0.82 : 0.99));
+      const b = new RoundedBoxGeometry(r > 1 ? 0.74 : 0.3, h + 0.2, (r < 0.6 ? 0.8 : 0.96) * l, 3, 0.13); b.rotateY(r); b.translate(x - 0.3, -1.04 - (h + 0.2) / 2 - (r > 1 ? 0.06 : 0), z * (r < 0.6 ? 0.82 : 0.99));
       gb.forEach((q) => { const d = new Mesh(b, email); d.castShadow = d.receiveShadow = true; q.add(d); });
       const o = new SphereGeometry(1, 12, 8); o.scale(0.42, 0.3, l * 0.62); o.rotateY(r); o.translate(x - 0.02, 0.22, z); this.deux(o, gencive);
-      const u = new SphereGeometry(1, 12, 8); u.scale(0.42, 0.3, l * 0.6); u.rotateY(r); u.translate(x - 0.25, -1.88, z * (r < 0.6 ? 0.84 : 0.99)); gb.forEach((q) => q.add(new Mesh(u, gencive)));
+      const u = new SphereGeometry(1, 12, 8); u.scale(0.42, 0.3, l * 0.6); u.rotateY(r); u.translate(x - 0.33, -1.88, z * (r < 0.6 ? 0.84 : 0.99)); gb.forEach((q) => q.add(new Mesh(u, gencive)));
     }
   }
 
@@ -246,7 +266,7 @@ export class Tete {
       const o = (i * 7 + 6) * 3; N.langue.met(i, 7, p.T[o], p.T[o + 1] - 0.45, p.T[o + 2] * 0.97); N.langue.met(i, 8, p.T[o], p.T[o + 1] - 1.2, p.T[o + 2] * 0.8);
     }
     N.langue.fini();
-    const lv = levres(p, this.etire); fines(p.U, N.levreH, lv); fines(p.L, N.levreB, lv);
+    const lv = levres(p, this.etire, this.sourire); fines(lv.U, N.levreH, lv); fines(lv.L, N.levreB, lv);
     N.voile.pos.set(p.V); N.voile.fini();
     for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) {
       if (i < 8) { const o = (i * 6 + j) * 3; N.paroi.met(i, j, W[o], W[o + 1], W[o + 2]); }
@@ -263,9 +283,8 @@ export class Tete {
     N.joue.fini();
     // --- Lèvres raccordées à la peau
     const bordL: [number, number, number][] = [];
-    const LH = N.levreH.pos, LB = N.levreB.pos;
-    for (let i = 0; i <= 32; i++) { const o = (i * 10 + 9) * 3; bordL.push([LH[o], LH[o + 1], LH[o + 2]]); }
-    for (let i = 31; i >= 0; i--) { const o = (i * 10 + 9) * 3; bordL.push([LB[o], LB[o + 1], LB[o + 2]]); }
+    const tourne = (i: number, j: number): [number, number, number] => pointLevre(i <= 32 ? lv.U : lv.L, lv, j, ((i <= 32 ? i : 64 - i) / 32) * (Math.PI / 2));
+    for (let i = 0; i < 65; i++) { bordL.push(tourne(i, 9)); for (let j = ROUGE; j < 9; j++) N.bouche.met(i, j - ROUGE, ...tourne(i, j)); }
     const bordP: P2[][] = [[], []];
     for (let i = 0; i < 65; i++) {
       const b = bordL[i], t0 = this.trouP[i], ecart = b[0] - visageX(b[1], b[2]);
@@ -274,7 +293,7 @@ export class Tete {
         const t = j / 6, y0 = b[1] + (t0.y - b[1]) * t, z = b[2] + (t0.z - b[2]) * t, x0 = j === 6 ? t0.x : visageX(y0, z);
         const m = machoire([x0, y0], J, suitMachoire(x0, y0)), k = lisse(0, 1, t);
         const x = m[0] + (b[0] - m[0]) * (j === 0 ? 1 : 0) + (j === 0 ? 0 : ecart * (1 - k) ** 1.6), y = b[1] + (m[1] - b[1]) * k + (y0 - b[1]) * (t - k) * 0;
-        N.bouche.met(i, j, x, y, z);
+        N.bouche.met(i, j + 9 - ROUGE, x, y, z);
         if (i === 0) bordP[0].push([x, y]); if (i === 64) bordP[1].push([x, y]);
       }
     }
@@ -294,12 +313,14 @@ export class Tete {
     this.glotte = [(g0[0] + f0[0]) / 2, g0[1]];
     const sol = ligne(p.F, 5, 0, 0, 16);
     q.crane.trace([...NEZ.slice().reverse().slice(0, 1), ...doux([[7.5, 1.72], [7.95, 1.62], [8.45, 1.85], [8.62, 2.45], [8.2, 3.1], [7.55, 4.1], [7.05, 5]], 1, false), ...doux([...PROFIL.slice(3), ...COU_AR], 2, false), [-2.9, -12], [g0[0] - 0.15, g0[1] - 1.6], ...doux(mil, 1, false), ...doux(FOSSE, 1, false)]);
-    const lh = section(p.U, 10, 0, 1, 9), lb = section(p.L, 10, 0, 1, 9);
-    q.levreH.trace([[lh[0][0], 0.55], ...lh, [lh[lh.length - 1][0] - 0.25, 0.75]]);
-    q.levreB.trace([[lb[0][0], lb[0][1] - 0.3], ...lb, [lb[lb.length - 1][0] - 0.3, lb[lb.length - 1][1] - 0.3]]);
-    q.maxillaire.trace([...lh, ...bordP[0].slice(1), [visageX(1.3, 0), 1.3], ...doux(SOL_NEZ, 1, false), [0.05, 1.7], [0, 1.03], [0.2, 1.08], [0.9, 1.12], [1.8, 1.42], [2.8, 1.6], [3.5, 1.4], [4.15, 0.7], [4.55, 0.15], [4.72, 0]]);
+    const lh = section(lv.U, 10, 0, 1, 9), lb = section(lv.L, 10, 0, 1, 9);
+    q.levreH.trace(bande(lv.U)); q.levreB.trace(bande(lv.L));
+    // Le petit creux entre la lèvre et la gencive les détache l'une de l'autre.
+    const [hx, hy] = lh[0], [bx, by] = lb[0];
+    this.creux[0].trace([[hx - 0.3, hy - 0.05], [hx + 0.2, hy - 0.05], [hx + 0.2, hy + 0.7], [hx - 0.3, hy + 0.7]]); this.creux[1].trace([[bx - 0.3, by + 0.05], [bx + 0.2, by + 0.05], [bx + 0.2, by - 0.7], [bx - 0.3, by - 0.7]]);
+    q.maxillaire.trace([...lh, ...bordP[0].slice(1), [visageX(1.3, 0), 1.3], ...doux(SOL_NEZ, 1, false), [0.05, 1.7], [0, 1.03], [0.2, 1.08], [0.9, 1.12], [1.8, 1.42], [2.8, 1.6], [3.5, 1.4], [4.15, 0.7], [4.55, 0.15], [4.72, 0], [hx - 0.11, hy], [hx - 0.11, hy + 0.6], [hx, hy + 0.6]]);
     const men = doux([...MENTON, ...COU_AV].map((v) => machoire(v, J, suitMachoire(v[0], v[1]))), 1, false).filter((v) => v[1] < bordP[1][6][1] - 0.1);
-    q.machoire.trace([...lb, ...bordP[1].slice(1), ...men, [-0.75, -12], [f0[0] + 0.1, f0[1] - 1.6], ...sol]);
+    q.machoire.trace([...lb, ...bordP[1].slice(1), ...men, [-0.75, -12], [f0[0] + 0.1, f0[1] - 1.6], ...sol, [bx - 0.12, by], [bx - 0.12, by - 0.6], [bx, by - 0.6]]);
     // Voile du palais : face buccale mesurée, luette, face nasale épaissie.
     const vb = ligne(p.V, 6, 0, 0, 5); // de la paroi vers l'avant
     const uAv = ligne(p.Uv, 5, 0, 0, 3), uAr = ligne(p.Uv, 5, 4, 0, 2), k = p.op[0] * 0.85;

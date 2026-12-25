@@ -45,6 +45,8 @@ Les valeurs visées viennent du tableau 1 de Meunier (chapitre de phonétique ac
 - La tête, les cheveux, le nez, les fosses nasales, le cerveau, les vertèbres, les os, les gencives et l'épaisseur du voile.
 - L'écart du voile pour les sons du nez : le modèle n'en donne que l'ouverture. Il est réglé pour s'approcher des 11 à 15 mm relevés par Delvaux, moins quand la langue est très en arrière (6 à 8 mm pour « on » et « an »).
 - Les lèvres de face : leur profil et la largeur du trou viennent du modèle, le contour est une ellipse. Les voyelles à lèvres étirées sont élargies de 10 à 25 % (`etire` dans `sons.ts`).
+- Le sourire : les coins de la bouche remontent au repos, et très peu pendant les sons. Le profil des lèvres et leur ouverture ne changent pas.
+- La limite entre le rouge des lèvres et la peau, et le petit creux entre les lèvres et les gencives. Lèvres fermées, le modèle les fait se traverser d'un millimètre : elles sont aplaties l'une contre l'autre.
 - Les bords de la langue, prolongés à plat jusqu'aux dents pour calculer le contact avec le palais.
 - L'entrée du larynx, lissée en entonnoir.
 - La vitesse des bulles et des cordes vocales, très ralentie.

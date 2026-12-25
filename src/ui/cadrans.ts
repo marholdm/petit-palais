@@ -21,24 +21,23 @@ export class Cadrans {
   dit(l: string, p: string, c: string): void { [l, p, c].forEach((t, i) => { this.legendes[i].textContent = t; }); }
 
   /** Lèvres de face, à l'échelle : la hauteur et la largeur du trou sont celles du modèle. */
-  levres(p: Pose, etire: number): void {
-    const g = this.l[1], k = 24, X = (z: number): number => D / 2 + z * k, L = levres(p, etire), Y = (y: number): number => D / 2 - (y - L.yc) * k;
+  levres(p: Pose, etire: number, sourire: number): void {
+    const g = this.l[1], k = 24, X = (z: number): number => D / 2 + z * k, L = levres(p, etire, sourire), Y = (y: number): number => D / 2 - (y - L.yc) * k;
     rond(g, '#ffcfa6');
     const tour = (de: number, a: number, src: Float32Array): P[] => Array.from({ length: 25 }, (_, i): P => {
       const t = (i / 24) * Math.PI, q = Math.PI / 2 - t; let y = 0, z = 0, r = de === 1 ? 9 : 0;
       for (let j = de; j <= a; j++) { const [, yy, zz] = pointLevre(src, L, j, Math.abs(q)), d = Math.hypot(yy - L.yc, zz); if (de === 1 ? d < r : d > r) { r = d; y = yy; z = zz; } }
       return [X(z * Math.sign(q || 1) * -1), Y(y)];
     });
-    const ferme = p.U[0] && L.yc !== 0 ? Math.min(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((j) => p.U[j * 3 + 1])) - Math.max(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((j) => p.L[j * 3 + 1])) : 0;
-    g.fillStyle = '#f0584a'; poly(g, [...tour(7, 9, p.U), ...tour(7, 9, p.L).reverse()]); g.fill();
-    if (ferme > 0.03) {
-      g.save(); poly(g, [...tour(1, 9, p.U), ...tour(1, 9, p.L).reverse()]); g.fillStyle = '#4d1f56'; g.fill(); g.clip();
+    g.fillStyle = '#f0584a'; poly(g, [...tour(7, 9, L.U), ...tour(7, 9, L.L).reverse()]); g.fill();
+    if (!L.ferme) {
+      g.save(); poly(g, [...tour(1, 9, L.U), ...tour(1, 9, L.L).reverse()]); g.fillStyle = '#4d1f56'; g.fill(); g.clip();
       let tip = -9; for (let i = 24; i < 36; i++) tip = Math.max(tip, p.T[i * 21 + 1]);
       g.fillStyle = '#ff6f9f'; g.beginPath(); g.ellipse(D / 2, Y(Math.min(tip, -0.3)) + 26, 34, 26, 0, 0, 7); g.fill();
       const jy = -1.05 + Math.sin(p.J[0]) * 5 + p.J[2]; g.fillStyle = '#fffdf6';
       for (let i = -4; i < 4; i++) { g.beginPath(); g.roundRect(X(i * 0.8) + 0.8, Y(0.9), 0.8 * k - 1.6, 1.52 * k, 5); g.fill(); g.beginPath(); g.roundRect(X(i * 0.62) + 0.8, Y(jy), 0.62 * k - 1.6, 1.4 * k, 4); g.fill(); }
       g.restore();
-    } else { g.strokeStyle = '#8e2433'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(X(-L.w - 0.15), D / 2); g.lineTo(X(L.w + 0.15), D / 2); g.stroke(); }
+    } else { g.strokeStyle = '#8e2433'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); const b = L.w + 0.15, coin = Y(L.yc + sourire * 0.12 * b * b); g.moveTo(X(-b), coin); g.quadraticCurveTo(D / 2, D - coin, X(b), coin); g.stroke(); }
     g.restore();
   }
   /** Empreinte de la langue sur le palais : franc quand elle touche, pâle quand elle frôle. */
