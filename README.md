@@ -72,6 +72,13 @@ python export.py      # écrit src/data/bouche.json
 - `src/ui/cadrans.ts` : lèvres, palais, cordes vocales. `src/studio.ts` : enregistrement.
 - `src/app.ts` : l'interface et l'enchaînement des gestes.
 
+## Pages de texte et référencement
+
+Le site en ligne est `https://palais.marhold.fr`. La construction écrit une page lisible sans JavaScript pour chaque son (`/sons/ou-loup`), plus `/voyelles`, `/consonnes` et `/alphabet-phonetique`, ainsi que `sitemap.xml` et `llms.txt`. Tout vient de `src/sons.ts` : corriger une fiche corrige sa page.
+
+- `src/pages/contenu.ts` : le contenu des pages. `scripts/pages-vite.ts` : leur branchement sur Vite.
+- `npm run images` refait les images des sons, l'image de partage et les icônes. À relancer quand la tête, les formes ou le favicon changent (demande Chrome).
+
 ## Licence
 
 GPL 3 ou ultérieure, parce que les données viennent de VocalTractLab, publié sous cette licence. Conséquence : le code du site en ligne doit être accessible à qui le demande (un dépôt GitHub public suffit).
