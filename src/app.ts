@@ -1,3 +1,4 @@
+import { bloqueEtLache, memePlace, PASSAGE, type Etape, type Geste } from './geste.ts';
 import { copie, INFOS, melange, POSES, type Pose } from './pose.ts';
 import { Decor, type Air, type Vue } from './render/scene.ts';
 import { SOURIRE } from './render/tete.ts';
@@ -6,7 +7,7 @@ import { differences, estBloque, GROUPES, nom, PAR_ID, SONS, type Forme, type So
 import { SOURCES } from './sources.ts';
 import { Cadrans } from './ui/cadrans.ts';
 import { h, icon } from './ui/dom.ts';
-import { charge, existe, joue, prendsVoix, VOIX, voixPretes, voixPrise, type Voix } from './voix.ts';
+import { charge, existe, joue, prendsVoix, prepare, VOIX, voixPretes, voixPrise, type Voix } from './voix.ts';
 
 const FORME: Record<Forme, [string, string]> = {
   irm: ['Forme mesurée', "Position tirée d’un modèle réglé sur les IRM d’un homme de langue allemande, qui a ce son ou un son très proche."],
@@ -15,11 +16,7 @@ const FORME: Record<Forme, [string, string]> = {
 };
 const RESPIRE: Air = { voie: 'nez', bloque: false, voix: false, cotes: false, frotte: false, respire: true };
 const airDe = (s: Son): Air => ({ voie: s.voie, bloque: estBloque(s), voix: s.voix, cotes: s.id === 'l', frotte: s.groupe === 'frotte' && s.id !== 'l', respire: false });
-/** Une position à rejoindre : `va` est le temps du mouvement, `duree` le temps total avant la suivante. */
-interface Etape { pose: string; duree: number; air: Air; va?: number }
 const VUES: [Vue, string][] = [['cote', 'De côté'], ['moitie', 'De trois quarts'], ['face', 'De face']];
-/** Temps du passage direct d'un son à l'autre, assez lent pour le suivre des yeux. */
-const PASSAGE = 0.7;
 const NOMS: { nom: string; ou: (p: Pose) => [number, number]; cote: 1 | -1 }[] = [
   { nom: 'nez', ou: () => [7, 3.2], cote: 1 },
   { nom: 'cornets', ou: () => [2.1, 3.1], cote: 1 },
@@ -37,10 +34,12 @@ const NOMS: { nom: string; ou: (p: Pose) => [number, number]; cote: 1 | -1 }[] =
 export class App {
   readonly decor: Decor; readonly cadrans = new Cadrans();
   private pose = copie(POSES.repos); private depart = copie(POSES.repos);
-  private etapes: Etape[] = []; private k = 0; private te = 0; private actuel = 'repos';
+  private etapes: Etape[] = []; private reprise: number | null = null; private attente: (() => void) | null = null; private k = 0; private te = 0; private actuel = 'repos';
   private etire = 1; private etireDe = 1; private sourire: number = SOURIRE.repos; private sourireDe: number = SOURIRE.repos; private lent = false; private noms = true; private compare = false; private autre: string | null = null; private t = 0;
   private ui: HTMLElement; private fiche: HTMLElement; private touches = new Map<string, HTMLElement>(); private etiquettes: HTMLElement[] = []; private barre!: Record<string, HTMLButtonElement>; private vues = new Map<Vue, HTMLButtonElement>(); private visages = new Map<string, HTMLButtonElement>(); private choix!: HTMLElement; private voix = new Map<Voix, HTMLButtonElement>(); private groupeVoix!: HTMLElement; private voixChoisie: Voix | null = null;
   private tailles: number[] = []; private scene: HTMLElement; private volet!: HTMLElement; private poignee!: HTMLButtonElement; manuel = false; son: Son | null = null;
+  /** Pour les images du site : garde la bouche fermée au lieu de lâcher l'air. */
+  fige = false;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui; this.decor = new Decor(canvas); this.scene = document.getElementById('scene-zone')!;
@@ -110,7 +109,7 @@ export class App {
     const voie = { bouche: estBloque(s) ? 'Bloqué, puis par la bouche' : s.id === 'l' ? 'Par la bouche, sur les côtés' : 'Par la bouche', nez: 'Par le nez', deux: 'Par la bouche et par le nez' }[s.voie];
     const son = existe(s.id, 'son'), mot = existe(s.id, 'mot');
     const tete = h('div', { class: 'tete' }, h('b', { class: `gros ${s.groupe}` }, s.lettre), h('div', {}, h('h2', {}, 'comme dans ', h('span', {}, s.mot[0], h('u', {}, s.mot[1]), s.mot[2])), h('p', { class: 'api', title: 'Écriture phonétique internationale' }, `[${s.id === 'ɡ' ? 'g' : s.id}]`)));
-    const ecoute = son || mot ? h('div', { class: 'ecoute' }, son && h('button', { class: 'btn', type: 'button', onclick: () => { this.rejoue(); joue(s.id, 'son', this.lent ? 0.6 : 1); } }, 'Écouter le son'), mot && h('button', { class: 'btn', type: 'button', onclick: () => joue(s.id, 'mot', this.lent ? 0.6 : 1) }, 'Écouter le mot')) : null;
+    const ecoute = son || mot ? h('div', { class: 'ecoute' }, son && h('button', { class: 'btn', type: 'button', onclick: () => { this.rejoue(); this.parle(); } }, 'Écouter le son'), mot && h('button', { class: 'btn', type: 'button', onclick: () => { this.attente = null; joue(s.id, 'mot', this.lent ? 0.6 : 1); } }, 'Écouter le mot')) : null;
     const [ft, fx] = FORME[s.forme];
     const src = h('details', {}, h('summary', {}, "D’où ça vient"), h('p', {}, h('b', {}, `${ft}. `), fx), h('ul', {}, ...s.sources.map((k) => h('li', {}, h('a', { href: SOURCES[k].url, target: '_blank', rel: 'noopener' }, SOURCES[k].court), ` : ${SOURCES[k].note}`))));
     let comp: HTMLElement | null = null;
@@ -119,8 +118,13 @@ export class App {
       comp = h('div', { class: 'comp' }, a && a !== s ? h('div', {}, h('h3', {}, `De ${nom(a)} à ${nom(s)}`), h('ul', {}, ...differences(a, s).map((d) => h('li', {}, d))), h('p', { class: 'mini' }, 'Le trait jaune montre la langue du son précédent.'), h('button', { class: 'btn', type: 'button', onclick: () => this.choisit(a.id) }, `Revenir à ${nom(a)}`)) : h('p', {}, 'Choisis un deuxième son pour voir ce qui change.'));
     }
     this.fiche.replaceChildren(...[tete, ecoute, comp, this.cadrans.el, h('p', { class: 'geste' }, s.geste), h('dl', {}, cle('Lèvres', s.levres), cle('Langue', s.langue), cle('Air', voie), cle('Cordes vocales', s.voix ? 'Elles vibrent' : 'Écartées, sans vibrer')), h('p', { class: 'essaie' }, h('b', {}, 'Essaie. '), s.essaie), s.varie ? h('p', { class: 'varie' }, h('b', {}, 'Ça varie. '), s.varie) : null, src].filter((x): x is HTMLElement => !!x));
-    const C = POSES[s.id].C; let touche = false; for (const v of C) if (v < 0.1) touche = true;
-    this.cadrans.dit(s.levres.split(',')[0], touche ? 'En rose, la langue touche' : 'La langue ne touche pas', s.voix ? 'Vibrent' : 'Écartées');
+    this.legende();
+  }
+  /** Sous les petites vues, ce qu'on voit en ce moment. `lache` : la consonne vient de s'ouvrir. */
+  private legende(lache = false): void {
+    const s = this.son!, C = POSES[s.id].C; let touche = false; for (const v of C) if (v < 0.1) touche = true;
+    const [ferme, ouvre] = s.levres.split(', puis ');
+    this.cadrans.dit(lache && ouvre ? 'Ouvertes' : ferme.split(',')[0], !touche ? 'La langue ne touche pas' : lache && !ouvre ? 'La langue se décolle' : 'En rose, la langue touche', s.voix ? 'Vibrent' : 'Écartées');
   }
   private apropos(): void {
     const d = document.getElementById('apropos') as HTMLDialogElement;
@@ -128,7 +132,7 @@ export class App {
       h('p', {}, "Le dos de la langue, les lèvres, la mâchoire, le palais et la gorge viennent de VocalTractLab, un modèle 3D de Peter Birkholz. Il a été réglé sur les IRM d’un homme de langue allemande, qui tenait des voyelles et disait des syllabes."),
       h('p', {}, 'Pour les voyelles françaises, la position a été réglée une deuxième fois, jusqu’à ce que le son calculé par le modèle ait les fréquences moyennes mesurées chez des personnes francophones.'),
       h('h3', {}, 'Ce que ça ne montre pas'),
-      h('ul', {}, h('li', {}, "Une seule personne sert de modèle, et elle n’est pas francophone. Ta bouche est différente, et il y a souvent plusieurs façons de faire le même son."), h('li', {}, "Quand on parle, chaque son est influencé par ses voisins. Ici, chacun est montré seul ; la position des consonnes vient d’une syllabe en « a », alors que la voix les dit avec un petit « e » ou toutes seules."), h('li', {}, 'Les visages ont tous la même bouche : seul le dessin autour change.'), h('li', {}, 'Le modèle ne décrit que le dessus de la langue. Le reste est dessiné : le bout et le dessous d’après les IRM de francophones, la largeur d’après une moyenne mesurée. Les traits dans la langue montrent le sens des fibres du muscle.'), h('li', {}, 'Le nez est ouvert sur le côté : la cloison du milieu est retirée. Les cornets sont des reliefs de chair qui le remplissent presque ; l’air passe dans les fentes. Ils sont dessinés d’après l’IRM d’une seule personne, et changent d’une personne à l’autre.'), h('li', {}, 'Le visage, les cheveux, le cerveau, les vertèbres et la face cachée du voile du palais sont dessinés pour se repérer. La taille de la tête, du cou et des oreilles suit la moyenne de 4 082 hommes.'), h('li', {}, "Les cordes vocales vibrent plus de cent fois par seconde : l’image est très ralentie.")),
+      h('ul', {}, h('li', {}, "Une seule personne sert de modèle, et elle n’est pas francophone. Ta bouche est différente, et il y a souvent plusieurs façons de faire le même son."), h('li', {}, "Quand on parle, chaque son est influencé par ses voisins. Ici, chacun est montré seul ; la position des consonnes vient d’une syllabe en « a », alors que la voix les dit avec un petit « e » ou toutes seules."), h('li', {}, "Les consonnes qui bloquent l’air recommencent en boucle, au ralenti. La bouche s’ouvre un peu vers un « a », pour montrer l’air qui part."), h('li', {}, 'Les visages ont tous la même bouche : seul le dessin autour change.'), h('li', {}, 'Le modèle ne décrit que le dessus de la langue. Le reste est dessiné : le bout et le dessous d’après les IRM de francophones, la largeur d’après une moyenne mesurée. Les traits dans la langue montrent le sens des fibres du muscle.'), h('li', {}, 'Le nez est ouvert sur le côté : la cloison du milieu est retirée. Les cornets sont des reliefs de chair qui le remplissent presque ; l’air passe dans les fentes. Ils sont dessinés d’après l’IRM d’une seule personne, et changent d’une personne à l’autre.'), h('li', {}, 'Le visage, les cheveux, le cerveau, les vertèbres et la face cachée du voile du palais sont dessinés pour se repérer. La taille de la tête, du cou et des oreilles suit la moyenne de 4 082 hommes.'), h('li', {}, "Les cordes vocales vibrent plus de cent fois par seconde : l’image est très ralentie.")),
       h('p', {}, "Ce site aide à comprendre. Il ne remplace pas le travail avec un·e orthophoniste."),
       h('h3', {}, 'Sources'), h('ul', {}, ...Object.values(SOURCES).map((s) => h('li', {}, h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.court), `, ${s.titre}. ${s.note}`))),
       h('p', { class: 'mini' }, 'VocalTractLab est un logiciel libre (licence GPL 3). Petit Palais reprend ses données, sous la même licence.'));
@@ -143,18 +147,27 @@ export class App {
     this.decor.compare(this.compare && this.autre !== id ? this.autre : null);
     this.ecrit(); const b = this.touches.get(id)!, cl = b.closest<HTMLElement>('.clavier')!; if (cl.scrollWidth > cl.clientWidth + 2) cl.scrollTo({ left: b.getBoundingClientRect().left - cl.getBoundingClientRect().left + cl.scrollLeft - cl.clientWidth / 2 + 29, behavior: 'smooth' });
     // On passe tout droit de la position en cours à la nouvelle, sans détour par le repos.
-    this.lance([{ pose: id, duree: 1, va: PASSAGE, air: airDe(this.son) }]);
-    if (existe(id, 'son')) joue(id, 'son', this.lent ? 0.6 : 1);
+    if (this.son.groupe === 'bloque' && !this.fige) this.boucle(bloqueEtLache(this.son, airDe(this.son), !!avant && memePlace(PAR_ID[avant], this.son)));
+    else this.lance([{ pose: id, duree: 1, va: PASSAGE, air: airDe(this.son) }]);
+    this.parle();
   }
-  /** Le geste complet : la position, puis pour une consonne un « e » pour l'entendre partir, et retour. En comparaison : l'autre son, puis celui-ci. */
+  /** Le geste complet : la position, puis pour une consonne tenue un « e » pour l'entendre partir, et retour. En comparaison : l'autre son, puis celui-ci. */
   rejoue(): void {
-    const s = this.son!, air = airDe(s), vers = (id: string): Etape => ({ pose: id, duree: 0.8, air: airDe(PAR_ID[id]) });
-    if (this.compare && this.autre && this.autre !== s.id) this.lance([{ ...vers(this.autre), duree: 1 }, { pose: s.id, duree: 1, va: PASSAGE, air }]);
+    const s = this.son!, air = airDe(s), vers = (id: string): Etape => ({ pose: id, duree: 0.8, air: airDe(PAR_ID[id]) }), lache = s.groupe === 'bloque' ? bloqueEtLache(s, air) : null;
+    if (this.compare && this.autre && this.autre !== s.id) { const a = { ...vers(this.autre), duree: 1 }; if (lache) this.boucle({ etapes: [a, ...lache.etapes], reprise: lache.reprise + 1 }); else this.lance([a, { pose: s.id, duree: 1, va: PASSAGE, air }]); }
+    else if (lache) this.boucle(bloqueEtLache(s, air, true));
     else if (s.groupe === 'voyelles' || s.groupe === 'nasales') this.lance([{ pose: 'repos', duree: 0.4, air: RESPIRE }, { pose: s.id, duree: 1, va: 0.5, air }]);
     else if (s.groupe === 'glisse') this.lance([{ pose: s.id, duree: 0.4, air }, vers(s.id === 'j' ? 'ə' : 'i'), { pose: s.id, duree: 1, air }]);
     else this.lance([{ pose: s.id, duree: 0.85, air }, vers('ə'), { pose: s.id, duree: 1, air }]);
   }
-  private lance(e: Etape[]): void { this.etapes = e; this.k = 0; this.part(); }
+  private lance(e: Etape[]): void { this.etapes = e; this.reprise = null; this.attente = null; this.k = 0; this.part(); }
+  /** Un geste qui recommence. Une seule fois si la personne a demandé moins de mouvement. */
+  private boucle(g: Geste): void { this.lance(g.etapes); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.reprise = g.reprise; }
+  /** Le son de la fiche. Une consonne qui bloque l'air ne s'entend qu'au moment où elle le lâche : le son attend cette étape. */
+  private parle(): void {
+    const son = prepare(this.son!.id, 'son', this.lent ? 0.6 : 1);
+    if (this.etapes.some((e) => e.part !== undefined)) this.attente = son; else son?.();
+  }
   /** Départ d'un mouvement, depuis la position exacte où en est la bouche. */
   private part(): void { this.te = 0; this.actuel = ''; this.depart = copie(this.pose); this.etireDe = this.etire; this.sourireDe = this.sourire; }
   private bascule(k: 'lent' | 'noms' | 'compare'): void {
@@ -169,7 +182,7 @@ export class App {
   }
   /** Une voix choisie à la main reste, même si on change de visage. */
   private prendVoix(v: Voix): void {
-    this.voixChoisie = v; prendsVoix(v); this.montreVoix(); if (this.son) { this.ecrit(); joue(this.son.id, 'son', this.lent ? 0.6 : 1); }
+    this.voixChoisie = v; prendsVoix(v); this.montreVoix(); if (this.son) { this.ecrit(); if (this.son.groupe === 'bloque') this.rejoue(); this.parle(); }
     try { localStorage.setItem('voix', String(v)); } catch { /* navigation privée */ }
   }
   private montreVoix(): void {
@@ -213,12 +226,12 @@ export class App {
     const v = this.lent ? 0.28 : 1; this.t += dt * v; this.te += dt * v;
     const e = this.etapes[this.k];
     if (e) {
-      const m = Math.min(1, this.te / (e.va ?? 0.32)); const f = m * m * (3 - 2 * m); melange(this.pose, this.depart, POSES[e.pose], f); this.etire = this.etireDe + ((PAR_ID[e.pose]?.etire ?? 1) - this.etireDe) * f; this.sourire = this.sourireDe + ((e.pose === 'repos' ? SOURIRE.repos : SOURIRE.son) - this.sourireDe) * f;
+      const m = Math.min(1, this.te / (e.va ?? 0.32)); const f = m * m * (3 - 2 * m); const g = f * (e.part ?? 1); melange(this.pose, this.depart, POSES[e.pose], g); this.etire = this.etireDe + ((PAR_ID[e.pose]?.etire ?? 1) - this.etireDe) * g; this.sourire = this.sourireDe + ((e.pose === 'repos' ? SOURIRE.repos : SOURIRE.son) - this.sourireDe) * f;
       if (m < 1 || this.actuel !== e.pose) { this.decor.tete.etire = this.etire; this.decor.tete.sourire = this.sourire; this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, this.etire, this.sourire); this.cadrans.palais(this.pose, e.air.cotes); this.actuel = m >= 1 ? e.pose : ''; }
       // Le bouchon ne s'ouvre et ne se ferme qu'en fin de geste.
-      const suivant = this.etapes[this.k + 1];
-      if (m > (e.air.bloque ? 0.75 : 0.3)) this.decor.air = e.air;
-      if (suivant && this.te > e.duree) { this.k++; this.part(); }
+      const suivant = this.k + 1 < this.etapes.length ? this.k + 1 : this.reprise;
+      if (m > (e.air.bloque ? 0.75 : 0.3) && this.decor.air !== e.air) { this.decor.air = e.air; if (this.son?.groupe === 'bloque') this.legende(!e.air.bloque && e.part !== undefined); }
+      if (suivant !== null && this.te > e.duree) { this.k = suivant; this.part(); if (this.etapes[this.k].part !== undefined) { this.attente?.(); this.attente = null; } }
     } else if (this.actuel === 'repos') { this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, 1, this.sourire); this.cadrans.palais(this.pose, false); this.actuel = 'fait'; }
     const s = this.son, la = !!s && !!e && e.pose === s.id && this.te > (e.va ?? 0.32); this.decor.repere(la ? this.lieu(s) : null);
     this.decor.image(dt * v, this.pose);

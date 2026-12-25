@@ -24,7 +24,7 @@ async function encode(fichier: string, type: string, qualite: number): Promise<v
 }
 /** Joue le son jusqu'à sa position finale, assez longtemps pour que l'air remplisse son trajet. */
 const pose = (id: string): Promise<void> => page.evaluate((id) => {
-  const app = (window as any).app; app.manuel = true; app.choisit(id);
+  const app = (window as any).app; app.manuel = true; app.fige = true; app.choisit(id);
   for (let i = 0; i < 180; i++) app.image(1 / 60);
 }, id);
 

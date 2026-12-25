@@ -74,6 +74,7 @@ Le contact avec le palais et l'acoustique sont toujours calculés sur la surface
 - Le sourire : les coins de la bouche remontent au repos, et très peu pendant les sons. Le profil des lèvres et leur ouverture ne changent pas.
 - La limite entre le rouge des lèvres et la peau, et le petit creux entre les lèvres et les gencives. Lèvres fermées, le modèle les fait se traverser d'un millimètre : elles sont aplaties l'une contre l'autre.
 - Le mouvement d'un son à l'autre : un mélange direct des deux positions, pas une mesure.
+- Les consonnes qui bloquent l'air (p, b, t, d, c, g) : la bouche se ferme, retient l'air, puis s'ouvre d'un coup, en boucle. Elle s'ouvre vers le « a », parce que la position fermée vient d'une syllabe en « a », et s'arrête à 60 % du chemin. Les durées sont choisies pour être suivies des yeux.
 - Le ruban et les bulles d'air. Par la bouche, ils suivent le milieu du passage donné par le modèle ; par le nez, leur trajet est dessiné. Pendant les consonnes du nez, l'air immobile dans la bouche n'est pas montré.
 - L'entrée du larynx, lissée en entonnoir.
 - La vitesse de l'air et des cordes vocales, très ralentie.
@@ -93,6 +94,7 @@ python export.py      # complète la langue (langue.py) et écrit src/data/bouch
 
 - `src/sons.ts` : les fiches (textes, sources). `src/sources.ts` : les références.
 - `src/pose.ts` : les formes et le mélange entre deux sons.
+- `src/geste.ts` : les étapes d'une consonne qui bloque l'air.
 - `src/render/tete.ts` : la tête en coupe et de face. `crane.ts` : les proportions de la tête. `visages.ts` : les six visages au choix. `cheveux.ts` : les coiffures. `air.ts` : le trajet de l'air. `scene.ts` : décor, caméra.
 - `src/ui/cadrans.ts` : lèvres, palais, cordes vocales. `src/studio.ts` : enregistrement.
 - `src/app.ts` : l'interface et l'enchaînement des gestes.

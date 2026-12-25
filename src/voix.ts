@@ -42,8 +42,10 @@ export const trouve = (id: string, p: Prise, v: Voix): string | undefined => [v,
 export const existe = (id: string, p: Prise): boolean => !!trouve(id, p, voix);
 
 let lecteur: HTMLAudioElement | null = null;
-export function joue(id: string, p: Prise, vitesse = 1, v = voix): void {
-  const n = trouve(id, p, v); if (!n) return; const b = locales.get(n), url = b ? URL.createObjectURL(b) : fichiers.get(n); if (!url) return;
-  lecteur?.pause(); lecteur = new Audio(url); lecteur.playbackRate = vitesse; if (b) lecteur.onended = () => URL.revokeObjectURL(url);
-  void lecteur.play().catch(() => undefined);
+/** Charge une prise et rend de quoi la lancer plus tard. À appeler pendant le clic : Safari refuse un son qui n'a pas été chargé par un geste. */
+export function prepare(id: string, p: Prise, vitesse = 1, v = voix): (() => void) | null {
+  const n = trouve(id, p, v); if (!n) return null; const b = locales.get(n), url = b ? URL.createObjectURL(b) : fichiers.get(n); if (!url) return null;
+  lecteur?.pause(); const a = (lecteur = new Audio(url)); a.defaultPlaybackRate = a.playbackRate = vitesse; a.load(); if (b) a.onended = () => URL.revokeObjectURL(url);
+  return () => { if (a === lecteur) void a.play().catch(() => undefined); };
 }
+export function joue(id: string, p: Prise, vitesse = 1, v = voix): void { prepare(id, p, vitesse, v)?.(); }

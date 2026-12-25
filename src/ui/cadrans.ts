@@ -18,7 +18,7 @@ export class Cadrans {
   readonly el: HTMLElement; private legendes: HTMLElement[] = [];
   constructor() {
     const bloc = (c: HTMLCanvasElement, t: string): HTMLElement => { const s = h('span', { class: 'dit' }); this.legendes.push(s); return h('div', { class: 'cadran' }, c, h('b', {}, t), s); };
-    this.el = h('div', { class: 'cadrans' }, bloc(this.l[0], 'Lèvres'), bloc(this.p[0], "Palais vu d’en bas"), bloc(this.c[0], 'Cordes vocales'));
+    this.el = h('div', { class: 'cadrans', 'aria-live': 'off' }, bloc(this.l[0], 'Lèvres'), bloc(this.p[0], "Palais vu d’en bas"), bloc(this.c[0], 'Cordes vocales'));
   }
   dit(l: string, p: string, c: string): void { [l, p, c].forEach((t, i) => { this.legendes[i].textContent = t; }); }
 
