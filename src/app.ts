@@ -14,8 +14,11 @@ const FORME: Record<Forme, [string, string]> = {
 };
 const RESPIRE: Air = { voie: 'nez', bloque: false, voix: false, cotes: false, frotte: false, respire: true };
 const airDe = (s: Son): Air => ({ voie: s.voie, bloque: estBloque(s), voix: s.voix, cotes: s.id === 'l', frotte: s.groupe === 'frotte' && s.id !== 'l', respire: false });
-interface Etape { pose: string; duree: number; air: Air }
+/** Une position à rejoindre : `va` est le temps du mouvement, `duree` le temps total avant la suivante. */
+interface Etape { pose: string; duree: number; air: Air; va?: number }
 const VUES: [Vue, string][] = [['cote', 'De côté'], ['moitie', 'De trois quarts'], ['face', 'De face']];
+/** Temps du passage direct d'un son à l'autre, assez lent pour le suivre des yeux. */
+const PASSAGE = 0.7;
 const NOMS: { nom: string; ou: (p: Pose) => [number, number]; cote: 1 | -1 }[] = [
   { nom: 'nez', ou: () => [1.2, 3.7], cote: 1 },
   { nom: 'palais dur', ou: () => [1.6, 1.85], cote: 1 },
@@ -116,17 +119,21 @@ export class App {
     for (const [k, b] of this.touches) { b.setAttribute('aria-pressed', String(k === id)); b.classList.toggle('autre', this.compare && k === this.autre && k !== id); }
     this.decor.compare(this.compare && this.autre !== id ? this.autre : null);
     this.ecrit(); const b = this.touches.get(id)!, cl = b.closest<HTMLElement>('.clavier')!; if (cl.scrollWidth > cl.clientWidth + 2) cl.scrollTo({ left: b.getBoundingClientRect().left - cl.getBoundingClientRect().left + cl.scrollLeft - cl.clientWidth / 2 + 29, behavior: 'smooth' });
-    if (this.compare && this.autre) this.lance([{ pose: this.autre, duree: 0.7, air: airDe(PAR_ID[this.autre]) }, { pose: id, duree: 0.9, air: airDe(this.son) }]); else this.rejoue();
+    // On passe tout droit de la position en cours à la nouvelle, sans détour par le repos.
+    this.lance([{ pose: id, duree: 1, va: PASSAGE, air: airDe(this.son) }]);
     if (existe(id, 'son')) joue(id, 'son', this.lent ? 0.6 : 1);
   }
-  /** Le geste complet : la position, puis pour une consonne un « a » pour l'entendre partir, et retour. */
+  /** Le geste complet : la position, puis pour une consonne un « e » pour l'entendre partir, et retour. En comparaison : l'autre son, puis celui-ci. */
   rejoue(): void {
-    const s = this.son!, air = airDe(s), a = airDe(PAR_ID.a);
-    if (s.groupe === 'voyelles' || s.groupe === 'nasales') this.lance([{ pose: 'repos', duree: 0.35, air: RESPIRE }, { pose: s.id, duree: 1, air }]);
-    else if (s.groupe === 'glisse') this.lance([{ pose: s.id, duree: 0.4, air }, { pose: s.id === 'w' || s.id === 'ɥ' ? 'i' : 'a', duree: 0.8, air: a }, { pose: s.id, duree: 1, air }]);
-    else this.lance([{ pose: s.id, duree: 0.85, air }, { pose: 'a', duree: 0.75, air: a }, { pose: s.id, duree: 1, air }]);
+    const s = this.son!, air = airDe(s), vers = (id: string): Etape => ({ pose: id, duree: 0.8, air: airDe(PAR_ID[id]) });
+    if (this.compare && this.autre && this.autre !== s.id) this.lance([{ ...vers(this.autre), duree: 1 }, { pose: s.id, duree: 1, va: PASSAGE, air }]);
+    else if (s.groupe === 'voyelles' || s.groupe === 'nasales') this.lance([{ pose: 'repos', duree: 0.4, air: RESPIRE }, { pose: s.id, duree: 1, va: 0.5, air }]);
+    else if (s.groupe === 'glisse') this.lance([{ pose: s.id, duree: 0.4, air }, vers(s.id === 'j' ? 'ə' : 'i'), { pose: s.id, duree: 1, air }]);
+    else this.lance([{ pose: s.id, duree: 0.85, air }, vers('ə'), { pose: s.id, duree: 1, air }]);
   }
-  private lance(e: Etape[]): void { this.etapes = e; this.k = 0; this.te = 0; this.depart = copie(this.pose); this.etireDe = this.etire; this.sourireDe = this.sourire; this.decor.air = e[0].air; }
+  private lance(e: Etape[]): void { this.etapes = e; this.k = 0; this.part(); }
+  /** Départ d'un mouvement, depuis la position exacte où en est la bouche. */
+  private part(): void { this.te = 0; this.actuel = ''; this.depart = copie(this.pose); this.etireDe = this.etire; this.sourireDe = this.sourire; }
   private bascule(k: 'lent' | 'noms' | 'compare'): void {
     this[k] = !this[k]; this.barre[k].setAttribute('aria-pressed', String(this[k]));
     if (k === 'compare') { this.autre = null; this.decor.compare(null); for (const b of this.touches.values()) b.classList.remove('autre'); if (this.son) this.ecrit(); else if (this.compare) this.choisit('p'); }
@@ -156,14 +163,14 @@ export class App {
     const v = this.lent ? 0.28 : 1; this.t += dt * v; this.te += dt * v;
     const e = this.etapes[this.k];
     if (e) {
-      const m = Math.min(1, this.te / 0.32); const f = m * m * (3 - 2 * m); melange(this.pose, this.depart, POSES[e.pose], f); this.etire = this.etireDe + ((PAR_ID[e.pose]?.etire ?? 1) - this.etireDe) * f; this.sourire = this.sourireDe + ((e.pose === 'repos' ? SOURIRE.repos : SOURIRE.son) - this.sourireDe) * f;
+      const m = Math.min(1, this.te / (e.va ?? 0.32)); const f = m * m * (3 - 2 * m); melange(this.pose, this.depart, POSES[e.pose], f); this.etire = this.etireDe + ((PAR_ID[e.pose]?.etire ?? 1) - this.etireDe) * f; this.sourire = this.sourireDe + ((e.pose === 'repos' ? SOURIRE.repos : SOURIRE.son) - this.sourireDe) * f;
       if (m < 1 || this.actuel !== e.pose) { this.decor.tete.etire = this.etire; this.decor.tete.sourire = this.sourire; this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, this.etire, this.sourire); this.cadrans.palais(this.pose, e.air.cotes); this.actuel = m >= 1 ? e.pose : ''; }
       // Le bouchon ne s'ouvre et ne se ferme qu'en fin de geste.
       const suivant = this.etapes[this.k + 1];
-      if (m > 0.75) this.decor.air = e.air;
-      if (suivant && this.te > e.duree) { this.k++; this.te = 0; this.depart = copie(this.pose); this.etireDe = this.etire; this.sourireDe = this.sourire; if (!suivant.air.bloque) this.decor.air = suivant.air; }
+      if (m > (e.air.bloque ? 0.75 : 0.3)) this.decor.air = e.air;
+      if (suivant && this.te > e.duree) { this.k++; this.part(); }
     } else if (this.actuel === 'repos') { this.decor.tete.montre(this.pose); this.cadrans.levres(this.pose, 1, this.sourire); this.cadrans.palais(this.pose, false); this.actuel = 'fait'; }
-    const s = this.son, la = !!s && !!e && e.pose === s.id && this.te > 0.3; this.decor.repere(la ? this.lieu(s) : null);
+    const s = this.son, la = !!s && !!e && e.pose === s.id && this.te > (e.va ?? 0.32); this.decor.repere(la ? this.lieu(s) : null);
     this.decor.image(dt * v, this.pose);
     this.cadrans.cordes(this.decor.ouvertureGlotte, this.decor.air.voix, this.t);
     this.nomme();

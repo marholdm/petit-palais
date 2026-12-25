@@ -47,6 +47,7 @@ Les valeurs visées viennent du tableau 1 de Meunier (chapitre de phonétique ac
 - Les lèvres de face : leur profil et la largeur du trou viennent du modèle, le contour est une ellipse. Les voyelles à lèvres étirées sont élargies de 10 à 25 % (`etire` dans `sons.ts`).
 - Le sourire : les coins de la bouche remontent au repos, et très peu pendant les sons. Le profil des lèvres et leur ouverture ne changent pas.
 - La limite entre le rouge des lèvres et la peau, et le petit creux entre les lèvres et les gencives. Lèvres fermées, le modèle les fait se traverser d'un millimètre : elles sont aplaties l'une contre l'autre.
+- Le mouvement d'un son à l'autre : un mélange direct des deux positions, pas une mesure.
 - Le ruban et les bulles d'air. Par la bouche, ils suivent le milieu du passage donné par le modèle ; par le nez, leur trajet est dessiné. Pendant les consonnes du nez, l'air immobile dans la bouche n'est pas montré.
 - Les bords de la langue, prolongés à plat jusqu'aux dents pour calculer le contact avec le palais.
 - L'entrée du larynx, lissée en entonnoir.
