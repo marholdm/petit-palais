@@ -6,7 +6,7 @@ import { differences, estBloque, GROUPES, nom, PAR_ID, SONS, type Forme, type So
 import { SOURCES } from './sources.ts';
 import { Cadrans } from './ui/cadrans.ts';
 import { h, icon } from './ui/dom.ts';
-import { charge, existe, joue } from './voix.ts';
+import { charge, existe, joue, prendsVoix, VOIX, voixPretes, voixPrise, type Voix } from './voix.ts';
 
 const FORME: Record<Forme, [string, string]> = {
   irm: ['Forme mesurée', "Position tirée d’un modèle réglé sur les IRM d’un homme de langue allemande, qui a ce son ou un son très proche."],
@@ -21,12 +21,13 @@ const VUES: [Vue, string][] = [['cote', 'De côté'], ['moitie', 'De trois quart
 /** Temps du passage direct d'un son à l'autre, assez lent pour le suivre des yeux. */
 const PASSAGE = 0.7;
 const NOMS: { nom: string; ou: (p: Pose) => [number, number]; cote: 1 | -1 }[] = [
-  { nom: 'nez', ou: () => [1.2, 3.7], cote: 1 },
+  { nom: 'nez', ou: () => [7, 3.2], cote: 1 },
+  { nom: 'cornets', ou: () => [2.1, 3.1], cote: 1 },
   { nom: 'palais dur', ou: () => [1.6, 1.85], cote: 1 },
   { nom: 'palais mou', ou: (p) => [p.V[2 * 18], p.V[2 * 18 + 1] + 0.3], cote: -1 },
   { nom: 'luette', ou: (p) => [p.Uv[30], p.Uv[31]], cote: -1 },
   { nom: 'dents', ou: () => [5.35, -0.3], cote: 1 },
-  { nom: 'lèvres', ou: (p) => [p.U[8 * 3] + 0.1, p.U[8 * 3 + 1]], cote: 1 },
+  { nom: 'lèvres', ou: (p) => [p.L[7 * 3], p.L[7 * 3 + 1]], cote: 1 },
   { nom: 'langue', ou: (p) => [(p.T[18 * 21] + 1.2) / 2, p.T[18 * 21 + 1] - 1.6], cote: -1 },
   { nom: 'pharynx', ou: () => [-2.7, -3], cote: -1 },
   { nom: 'épiglotte', ou: (p) => [p.E[30], p.E[31]], cote: -1 },
@@ -38,16 +39,16 @@ export class App {
   private pose = copie(POSES.repos); private depart = copie(POSES.repos);
   private etapes: Etape[] = []; private k = 0; private te = 0; private actuel = 'repos';
   private etire = 1; private etireDe = 1; private sourire: number = SOURIRE.repos; private sourireDe: number = SOURIRE.repos; private lent = false; private noms = true; private compare = false; private autre: string | null = null; private t = 0;
-  private ui: HTMLElement; private fiche: HTMLElement; private touches = new Map<string, HTMLElement>(); private etiquettes: HTMLElement[] = []; private barre!: Record<string, HTMLButtonElement>; private vues = new Map<Vue, HTMLButtonElement>(); private visages = new Map<string, HTMLButtonElement>(); private choix!: HTMLElement;
-  private tailles: number[] = []; private scene: HTMLElement; manuel = false; son: Son | null = null;
+  private ui: HTMLElement; private fiche: HTMLElement; private touches = new Map<string, HTMLElement>(); private etiquettes: HTMLElement[] = []; private barre!: Record<string, HTMLButtonElement>; private vues = new Map<Vue, HTMLButtonElement>(); private visages = new Map<string, HTMLButtonElement>(); private choix!: HTMLElement; private voix = new Map<Voix, HTMLButtonElement>(); private groupeVoix!: HTMLElement; private voixChoisie: Voix | null = null;
+  private tailles: number[] = []; private scene: HTMLElement; private volet!: HTMLElement; private poignee!: HTMLButtonElement; manuel = false; son: Son | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui; this.decor = new Decor(canvas); this.scene = document.getElementById('scene-zone')!;
     this.fiche = h('section', { class: 'fiche', 'aria-live': 'polite' });
     this.montre(); this.gestes(canvas); this.accueil(); this.premierVisage();
-    const taille = (): void => this.taille(); addEventListener('resize', taille); new ResizeObserver(taille).observe(this.scene); taille();
+    const taille = (): void => this.taille(); addEventListener('resize', taille); const vu = new ResizeObserver(taille); vu.observe(this.scene); vu.observe(ui); vu.observe(this.choix); taille();
     addEventListener('keydown', (e) => { if (document.querySelector('dialog[open]')) return; if (e.key === 'Escape' && this.compare) this.bascule('compare'); });
-    void charge().then(() => { if (this.son) this.ecrit(); });
+    void charge().then(() => { if (this.son) this.ecrit(); this.montreVoix(); });
     const s = decodeURIComponent(new URLSearchParams(location.search).get('son') ?? ''); if (PAR_ID[s]) this.choisit(s);
   }
 
@@ -73,14 +74,33 @@ export class App {
     for (const [v, t] of VUES) { const b = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => this.vue(v) }, t); this.vues.set(v, b); vues.append(b); }
     this.barre.noms.setAttribute('aria-pressed', 'true');
     const et = h('div', { class: 'etiquettes', 'aria-hidden': 'true' }); this.etiquettes = NOMS.map((n) => { const e = h('i', { class: n.cote > 0 ? 'g' : 'd' }, h('span', {}, n.nom)); et.append(e); return e; });
-    this.choix = h('div', { class: 'visages', role: 'group', 'aria-label': 'Choisis un visage', hidden: true });
+    this.choix = h('div', { class: 'visages', role: 'group', 'aria-label': 'Choisis un visage et une voix', hidden: true });
     for (const v of VISAGES) { const b = h('button', { type: 'button', 'aria-pressed': 'false', 'aria-label': v.nom, title: v.nom, html: portrait(v), onclick: () => this.visage(v.id, true) }); this.visages.set(v.id, b); this.choix.append(b); }
+    this.groupeVoix = h('div', { class: 'voix' }); this.choix.append(this.groupeVoix);
+    for (const v of VOIX) { const b = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => this.prendVoix(v) }, `Voix ${v}`); this.voix.set(v, b); this.groupeVoix.append(b); }
     this.scene.append(et, vues, this.choix, barre);
+    // Sur petit écran, la fiche est un volet qu'on ouvre et qu'on replie. Replié, il laisse la place à la tête.
+    this.poignee = h('button', { class: 'poignee', type: 'button', onclick: () => this.deplie(!this.ouverte) });
+    this.volet = h('div', { class: 'volet' }); this.deplie(false); this.glisse();
     this.ui.append(
       h('header', { class: 'marque' }, h('h1', {}, 'Petit Palais'), h('p', {}, 'Vois comment ta bouche fabrique les sons.')),
-      clavier, this.fiche,
+      clavier, this.volet);
+    this.volet.append(this.poignee, this.fiche,
       h('footer', {}, h('button', { class: 'lien', type: 'button', onclick: () => this.apropos() }, "D’où viennent les images ?"), import.meta.env.DEV && h('a', { class: 'lien', href: '#studio' }, 'Studio voix')));
   }
+  private get ouverte(): boolean { return !this.volet.classList.contains('reduit'); }
+  private deplie(oui: boolean): void {
+    this.volet.classList.toggle('reduit', !oui); document.body.classList.toggle('fiche-ouverte', oui); this.volet.scrollTop = 0;
+    this.poignee.setAttribute('aria-expanded', String(oui)); this.poignee.setAttribute('aria-label', oui ? 'Réduire la fiche' : 'Ouvrir la fiche');
+  }
+  /** Le volet s'ouvre d'un geste vers le haut et se replie vers le bas. Replié, un toucher sur son titre suffit. */
+  private glisse(): void {
+    let y0 = 0, haut = false;
+    this.volet.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; haut = this.volet.scrollTop <= 0; }, { passive: true });
+    this.volet.addEventListener('touchend', (e) => { const d = e.changedTouches[0].clientY - y0; if (d < -30 && !this.ouverte) this.deplie(true); else if (d > 60 && haut && this.ouverte) this.deplie(false); }, { passive: true });
+    this.fiche.addEventListener('click', (e) => { if (!this.ouverte && (e.target as HTMLElement).closest('.tete, .vide') && this.petit) this.deplie(true); });
+  }
+  private get petit(): boolean { return matchMedia('(max-width: 999px)').matches; }
   private accueil(): void {
     this.fiche.replaceChildren(h('div', { class: 'vide' }, h('h2', {}, 'Choisis un son'), h('p', {}, "La tête est coupée en deux pour montrer ce qui se passe dedans. La flèche avec des bulles, c’est l’air qui monte des poumons et sort par la bouche ou par le nez. Il est bleu, et devient jaune quand les cordes vocales vibrent."), h('p', {}, 'Fais glisser la tête pour la tourner.')), this.cadrans.el);
     this.cadrans.dit('Fermées', 'Au repos', 'Écartées');
@@ -105,10 +125,10 @@ export class App {
   private apropos(): void {
     const d = document.getElementById('apropos') as HTMLDialogElement;
     d.replaceChildren(h('form', { method: 'dialog' }, h('button', { class: 'rond', 'aria-label': 'Fermer', html: icon.cross })), h('h2', {}, "D’où viennent les images ?"),
-      h('p', {}, "La langue, les lèvres, la mâchoire, le palais et la gorge viennent de VocalTractLab, un modèle 3D de Peter Birkholz. Il a été réglé sur les IRM d’un homme de langue allemande, qui tenait des voyelles et disait des syllabes."),
+      h('p', {}, "Le dos de la langue, les lèvres, la mâchoire, le palais et la gorge viennent de VocalTractLab, un modèle 3D de Peter Birkholz. Il a été réglé sur les IRM d’un homme de langue allemande, qui tenait des voyelles et disait des syllabes."),
       h('p', {}, 'Pour les voyelles françaises, la position a été réglée une deuxième fois, jusqu’à ce que le son calculé par le modèle ait les fréquences moyennes mesurées chez des personnes francophones.'),
       h('h3', {}, 'Ce que ça ne montre pas'),
-      h('ul', {}, h('li', {}, "Une seule personne sert de modèle, et elle n’est pas francophone. Ta bouche est différente, et il y a souvent plusieurs façons de faire le même son."), h('li', {}, "Quand on parle, chaque son est influencé par ses voisins. Ici, chacun est montré seul ; la position des consonnes vient d’une syllabe en « a », alors que la voix les dit avec un petit « e » ou toutes seules."), h('li', {}, 'Les visages ont tous la même bouche : seul le dessin autour change.'), h('li', {}, 'Le visage, les cheveux, le nez, le cerveau, les vertèbres et la face cachée du voile du palais sont dessinés pour se repérer, sans mesure.'), h('li', {}, "Les cordes vocales vibrent plus de cent fois par seconde : l’image est très ralentie.")),
+      h('ul', {}, h('li', {}, "Une seule personne sert de modèle, et elle n’est pas francophone. Ta bouche est différente, et il y a souvent plusieurs façons de faire le même son."), h('li', {}, "Quand on parle, chaque son est influencé par ses voisins. Ici, chacun est montré seul ; la position des consonnes vient d’une syllabe en « a », alors que la voix les dit avec un petit « e » ou toutes seules."), h('li', {}, 'Les visages ont tous la même bouche : seul le dessin autour change.'), h('li', {}, 'Le modèle ne décrit que le dessus de la langue. Le reste est dessiné : le bout et le dessous d’après les IRM de francophones, la largeur d’après une moyenne mesurée. Les traits dans la langue montrent le sens des fibres du muscle.'), h('li', {}, 'Le nez est ouvert sur le côté : la cloison du milieu est retirée. Les cornets sont des reliefs de chair qui le remplissent presque ; l’air passe dans les fentes. Ils sont dessinés d’après l’IRM d’une seule personne, et changent d’une personne à l’autre.'), h('li', {}, 'Le visage, les cheveux, le cerveau, les vertèbres et la face cachée du voile du palais sont dessinés pour se repérer. La taille de la tête, du cou et des oreilles suit la moyenne de 4 082 hommes.'), h('li', {}, "Les cordes vocales vibrent plus de cent fois par seconde : l’image est très ralentie.")),
       h('p', {}, "Ce site aide à comprendre. Il ne remplace pas le travail avec un·e orthophoniste."),
       h('h3', {}, 'Sources'), h('ul', {}, ...Object.values(SOURCES).map((s) => h('li', {}, h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.court), `, ${s.titre}. ${s.note}`))),
       h('p', { class: 'mini' }, 'VocalTractLab est un logiciel libre (licence GPL 3). Petit Palais reprend ses données, sous la même licence.'));
@@ -143,14 +163,25 @@ export class App {
   }
   /** Change de visage. `garde` retient le choix pour la prochaine visite. */
   visage(id: string, garde = false): void {
-    const v = VISAGES.find((x) => x.id === id) ?? VISAGES[0]; this.decor.tete.habille(v); this.cadrans.peau = v.peau; this.cadrans.levres(this.pose, this.etire, this.sourire);
+    const v = VISAGES.find((x) => x.id === id) ?? VISAGES[0]; this.decor.tete.habille(v); prendsVoix(this.voixChoisie ?? v.voix); this.montreVoix(); if (this.son) this.ecrit(); this.cadrans.peau = v.peau; this.cadrans.levres(this.pose, this.etire, this.sourire);
     for (const [k, b] of this.visages) b.setAttribute('aria-pressed', String(k === v.id));
     if (garde) try { localStorage.setItem('visage', v.id); } catch { /* navigation privée : le choix ne dure que cette visite */ }
+  }
+  /** Une voix choisie à la main reste, même si on change de visage. */
+  private prendVoix(v: Voix): void {
+    this.voixChoisie = v; prendsVoix(v); this.montreVoix(); if (this.son) { this.ecrit(); joue(this.son.id, 'son', this.lent ? 0.6 : 1); }
+    try { localStorage.setItem('voix', String(v)); } catch { /* navigation privée */ }
+  }
+  private montreVoix(): void {
+    for (const [k, b] of this.voix) b.setAttribute('aria-pressed', String(k === voixPrise()));
+    // En ligne, le choix n'apparaît que s'il y a vraiment plusieurs voix.
+    this.groupeVoix.hidden = !import.meta.env.DEV && voixPretes().length < 2;
   }
   /** Le visage choisi la dernière fois, sinon un visage au hasard : aucun n'est « le visage normal ». */
   private premierVisage(): void {
     const q = new URLSearchParams(location.search); let id = q.get('visage');
     if (!id && !q.has('test')) { try { id = localStorage.getItem('visage'); } catch { /* pas de mémoire */ } id ??= VISAGES[Math.floor(Math.random() * VISAGES.length)].id; }
+    if (!q.has('test')) try { const n = Number(localStorage.getItem('voix')); this.voixChoisie = VOIX.find((v) => v === n) ?? null; } catch { /* pas de mémoire */ }
     this.visage(id ?? VISAGES[0].id);
   }
   vue(v: Vue): void { this.decor.vue(v); }
@@ -168,8 +199,12 @@ export class App {
   }
   private taille(): void {
     this.tailles = [];
+    // La tête se centre dans ce que le panneau laisse libre : au-dessus de lui, ou à sa gauche sur un téléphone couché.
+    const u = this.ui.getBoundingClientRect(), large = u.width >= innerWidth - 1;
+    this.scene.style.bottom = this.petit && large ? `${u.height}px` : ''; this.scene.style.right = this.petit && !large ? `${u.width}px` : '';
     const c = this.decor.renderer.domElement, r = c.getBoundingClientRect(), z = this.scene.getBoundingClientRect(); if (!r.width || !r.height) return;
-    this.decor.resize(r.width, r.height); const bas = 74;
+    this.decor.resize(r.width, r.height); // Les outils, et de face le choix du visage, gardent leur place sous le menton.
+    const cache = this.petit && this.ouverte && r.height > r.width, bas = cache ? 0 : (this.petit ? 58 : 74) + (this.choix.hidden ? 0 : this.choix.offsetHeight + 8);
     this.decor.cadre = { x: (z.left - r.left) / r.width, y: (z.top - r.top) / r.height + 0.01, w: z.width / r.width, h: Math.max(0.3, (z.height - bas) / r.height) };
   }
 
@@ -188,7 +223,7 @@ export class App {
     const s = this.son, la = !!s && !!e && e.pose === s.id && this.te > (e.va ?? 0.32); this.decor.repere(la ? this.lieu(s) : null);
     this.decor.image(dt * v, this.pose);
     this.cadrans.cordes(this.decor.ouvertureGlotte, this.decor.air.voix, this.t);
-    this.nomme(); if (this.choix.hidden !== this.decor.enCoupe) this.choix.hidden = this.decor.enCoupe;
+    this.nomme(); if (this.choix.hidden !== this.decor.enCoupe) { this.choix.hidden = this.decor.enCoupe; this.taille(); }
     for (const [v, b] of this.vues) { const on = String(this.decor.vueActuelle === v); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); }
   }
   /** Là où ça se joue : lèvres, dents, ou point le plus serré de la langue. */
@@ -216,7 +251,7 @@ export class App {
   }
   demarre(): void {
     let av = performance.now();
-    const tour = (n: number): void => { requestAnimationFrame(tour); const dt = Math.min(0.05, (n - av) / 1000); av = n; if (!this.manuel) this.image(dt); };
+    const tour = (n: number): void => { requestAnimationFrame(tour); const dt = Math.min(0.05, Math.max(0, (n - av) / 1000)); /* la première image peut être datée d'avant le départ */ av = n; if (!this.manuel) this.image(dt); };
     requestAnimationFrame(tour);
   }
 }

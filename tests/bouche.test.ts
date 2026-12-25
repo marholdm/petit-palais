@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demiOuverture, FORMANTS, GRILLES, INFOS, passe, POSES } from '../src/pose.ts';
+import { corpsLangue, demiOuverture, FORMANTS, GRILLES, INFOS, LIBRE, passe, POSES, profilLangue } from '../src/pose.ts';
 import { differences, estBloque, PAR_ID, SONS } from '../src/sons.ts';
 import { SOURCES } from '../src/sources.ts';
 
@@ -16,6 +16,28 @@ describe('les fiches', () => {
       const A = PAR_ID[a], B = PAR_ID[b]; expect(A.voix).toBe(false); expect(B.voix).toBe(true); expect(differences(A, B).length, a + b).toBe(1);
       for (const k of Object.keys(GRILLES) as (keyof typeof GRILLES)[]) expect(POSES[a][k]).toEqual(POSES[b][k]);
     }
+  });
+});
+
+describe('la langue a une forme de langue', () => {
+  it('sa largeur est celle mesurée par IRM (4 à 5,1 cm chez 10 hommes)', () => {
+    for (const s of SONS) { let w = 0; for (let i = 0; i < 37; i++) w = Math.max(w, 2 * POSES[s.id].T[(i * 7 + 6) * 3 + 2]); expect(w, s.id).toBeGreaterThan(4); expect(w, s.id).toBeLessThan(5.1); }
+  });
+  it('elle finit en pointe arrondie : elle se resserre et s’amincit jusqu’au bout, sans angle droit', () => {
+    for (const s of SONS) {
+      const { T, D } = POSES[s.id], large = (i: number): number => T[(i * 7 + 6) * 3 + 2]; expect(large(36), s.id).toBe(0);
+      for (let i = 29; i < 37; i++) expect(large(i), `${s.id} ${i}`).toBeLessThan(large(i - 1));
+      for (const k of [0, 1]) expect(D[(36 * 4 + 3) * 3 + k], s.id).toBeCloseTo(T[36 * 21 + k], 2);
+      const c = profilLangue(POSES[s.id], 6);
+      for (let i = 1; i < c.length - 1; i++) { const [a, b, d] = [c[i - 1], c[i], c[i + 1]], u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - b[0], d[1] - b[1]]; if (Math.hypot(u[0], u[1]) < 0.06 || Math.hypot(v[0], v[1]) < 0.06) continue; expect((u[0] * v[0] + u[1] * v[1]) / Math.hypot(u[0], u[1]) / Math.hypot(v[0], v[1]), `${s.id} ${i}`).toBeGreaterThan(0.45); }
+    }
+  });
+  it('en coupe, elle garde à peu près la même taille d’un son à l’autre, et s’appuie sur l’os du menton', () => {
+    const aires = SONS.map((s) => { const c = corpsLangue(POSES[s.id]); expect(Math.max(...c.filter((v) => v[1] < -4).map((v) => v[0])), s.id).toBeGreaterThan(3.2); return Math.abs(c.reduce((t, a, i) => { const b = c[(i + 1) % c.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2; });
+    const m = aires.reduce((a, b) => a + b) / aires.length; aires.forEach((a, i) => expect(Math.abs(a / m - 1), SONS[i].id).toBeLessThan(0.17));
+  });
+  it('elle remplit la bouche jusqu’au plancher : son dessous part juste derrière la pointe, comme à l’IRM', () => {
+    for (const s of SONS) { const { T, D, F } = POSES[s.id], g = (LIBRE * 4 + 3) * 3; expect(T[36 * 21] - D[g], s.id).toBeLessThan(0.9); expect(D[g + 1], s.id).toBeLessThan(F[16 * 15 + 1] - 0.1); for (let i = LIBRE; i < 35; i++) expect(D[(i * 4 + 3) * 3 + 1], s.id).toBeLessThan(T[i * 21 + 1]); }
   });
 });
 

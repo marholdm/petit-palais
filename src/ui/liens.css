@@ -1,4 +1,4 @@
 /* Liens vers les pages de texte, au-dessus du pied de l'accueil. */
 .pages { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: auto; color: var(--creme); }
 .pages + footer { margin-top: 0; }
-@media (max-width: 999px) { .pages { order: 4; padding: 14px 18px 0; } }
+@media (max-width: 999px) { .pages { padding: 4px 18px; color: var(--encre); } }

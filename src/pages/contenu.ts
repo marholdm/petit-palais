@@ -115,7 +115,7 @@ function pageSon(s: Son, voix: Map<string, string>): Page {
       <h2>Les sons les plus proches</h2>
       <ul class="proches">${proches(s).map((p) => `<li><a href="./${adresse(p)}"><img src="${image(p)}" width="960" height="720" alt="" loading="lazy" /><b>${esc(nom(p))}</b></a><ul>${differences(s, p).map((d) => `<li>${esc(d)}</li>`).join('')}</ul></li>`).join('')}</ul>
       <h2>D’où ça vient</h2>
-      <p>${FORME[s.forme]} Le visage et l’intérieur du nez sont dessinés pour se repérer.</p>
+      <p>${FORME[s.forme]} Le dessous de la langue et l’intérieur du nez sont dessinés d’après des IRM de francophones. Le visage est dessiné pour se repérer.</p>
       ${sources(s.sources)}
       <nav class="suite" aria-label="Autres sons">${avant ? `<a rel="prev" href="./${adresse(avant)}">Avant : ${esc(nom(avant))}</a>` : ''}${apres ? `<a rel="next" href="./${adresse(apres)}">Après : ${esc(nom(apres))}</a>` : ''}</nav>`;
   return page({ chemin: `sons/${adresse(s)}`, titre: `${h1} ${api(s)}`, description: `Son « ${s.lettre} » ${api(s)} : ${min(s.geste)}`, h1, intro: s.geste, bouton: [`?son=${encodeURIComponent(s.id)}`, 'Voir la bouche bouger en 3D'], corps, ariane: [f], image: image(s), donnees: { learningResourceType: 'Fiche', teaches: `Prononcer le son ${api(s)} du français`, ...citation(s.sources) } });

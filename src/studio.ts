@@ -1,7 +1,7 @@
 /** Studio d'enregistrement : une prise pour le son, une pour le mot. Tout reste dans ce navigateur jusqu'à l'export. */
-import { SONS } from './sons.ts';
+import { SONS, type Son } from './sons.ts';
 import { h, icon } from './ui/dom.ts';
-import { existe, garde, jette, joue, nomPrise, prises, type Prise } from './voix.ts';
+import { enregistree, garde, jette, joue, nomPrise, prises, VOIX, type Prise, type Voix } from './voix.ts';
 
 /** Coupe les silences du début et de la fin, égalise le volume et rend un WAV mono 16 bits. */
 export function enWav(x: Float32Array, hz: number): Blob {
@@ -30,18 +30,21 @@ export async function zip(l: { nom: string; b: Blob }[]): Promise<Blob> {
   return new Blob([...m, ...dir, f.buffer as ArrayBuffer], { type: 'application/zip' });
 }
 
+/** Un son qu'on peut tenir se tient une seconde ; les autres se disent d'un coup. */
+export const seTient = (s: Son): boolean => s.groupe !== 'bloque' && s.groupe !== 'glisse' && s.id !== 'ɲ';
+
 export function ouvre(fini: () => void): void {
   const d = document.getElementById('studio') as HTMLDialogElement; if (d.open) return;
-  const info = h('p', { class: 'etat', role: 'status' }), jauge = h('progress', { max: SONS.length * 2, value: 0 }); let rec: MediaRecorder | null = null, micro: MediaStream | null = null;
-  const compte = (): void => { const n = SONS.reduce((k, s) => k + Number(existe(s.id, 'son')) + Number(existe(s.id, 'mot')), 0); jauge.value = n; info.textContent = `${n} prise${n > 1 ? "s" : ""} sur ${SONS.length * 2}`; };
+  const info = h('p', { class: 'etat', role: 'status' }), jauge = h('progress', { max: SONS.length * 2, value: 0 }); let voix: Voix = 1, rec: MediaRecorder | null = null, micro: MediaStream | null = null;
+  const compte = (): void => { const n = SONS.reduce((k, s) => k + Number(enregistree(s.id, 'son', voix)) + Number(enregistree(s.id, 'mot', voix)), 0); jauge.value = n; info.textContent = `${n} prise${n > 1 ? "s" : ""} sur ${SONS.length * 2}`; };
   const enregistre = async (id: string, p: Prise, b: HTMLElement, maj: () => void): Promise<void> => {
     if (rec) { rec.stop(); return; }
     try { micro ??= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { info.textContent = 'Le micro est bloqué ici. Lance le site sur ton ordinateur (npm run dev) ou autorise le micro dans le navigateur.'; return; }
-    const m: Blob[] = [], r = (rec = new MediaRecorder(micro)); b.classList.add('rouge'); b.textContent = 'Arrêter';
+    const nom = nomPrise(id, p, voix), m: Blob[] = [], r = (rec = new MediaRecorder(micro)); b.classList.add('rouge'); b.textContent = 'Arrêter';
     r.ondataavailable = (e) => m.push(e.data);
     r.onstop = async () => {
       rec = null; b.classList.remove('rouge');
-      try { const ctx = new AudioContext(), a = await ctx.decodeAudioData(await new Blob(m, { type: r.mimeType }).arrayBuffer()); await garde(nomPrise(id, p), enWav(a.getChannelData(0), a.sampleRate)); void ctx.close(); compte(); } catch { info.textContent = "Cette prise n’a pas marché, recommence."; }
+      try { const ctx = new AudioContext(), a = await ctx.decodeAudioData(await new Blob(m, { type: r.mimeType }).arrayBuffer()); await garde(nom, enWav(a.getChannelData(0), a.sampleRate)); void ctx.close(); compte(); } catch { info.textContent = "Cette prise n’a pas marché, recommence."; }
       maj();
     };
     r.start(); setTimeout(() => { if (rec === r) r.stop(); }, 6000);
@@ -49,8 +52,8 @@ export function ouvre(fini: () => void): void {
   const ligne = (id: string, p: Prise, dit: string): HTMLElement => {
     const c = h('div', { class: 'prise' });
     const maj = (): void => {
-      const e = h('button', { class: 'btn', type: 'button' }, existe(id, p) ? 'Refaire' : 'Enregistrer'); e.onclick = () => void enregistre(id, p, e, maj);
-      c.replaceChildren(h('span', {}, dit), e, ...(existe(id, p) ? [h('button', { class: 'rond', type: 'button', 'aria-label': 'Écouter', html: icon.play, onclick: () => joue(id, p) })] : []), ...(prises.has(nomPrise(id, p)) ? [h('button', { class: 'rond', type: 'button', 'aria-label': 'Effacer', html: icon.cross, onclick: () => { void jette(nomPrise(id, p)).then(() => { compte(); maj(); }); } })] : []));
+      const e = h('button', { class: 'btn', type: 'button' }, enregistree(id, p, voix) ? 'Refaire' : 'Enregistrer'); e.onclick = () => void enregistre(id, p, e, maj);
+      c.replaceChildren(h('span', {}, dit), e, ...(enregistree(id, p, voix) ? [h('button', { class: 'rond', type: 'button', 'aria-label': 'Écouter', html: icon.play, onclick: () => joue(id, p, 1, voix) })] : []), ...(prises.has(nomPrise(id, p, voix)) ? [h('button', { class: 'rond', type: 'button', 'aria-label': 'Effacer', html: icon.cross, onclick: () => { void jette(nomPrise(id, p, voix)).then(() => { compte(); maj(); }); } })] : []));
     };
     maj(); return c;
   };
@@ -58,11 +61,20 @@ export function ouvre(fini: () => void): void {
     if (!prises.size) { info.textContent = 'Il n’y a encore aucune prise à exporter.'; return; }
     const b = await zip([...prises].map(([nom, x]) => ({ nom: `${nom}.wav`, b: x }))), a = h('a', { href: URL.createObjectURL(b), download: 'voix-petit-palais.zip' }); a.click();
   };
+  const liste = h('ol', { class: 'liste' }), choix = h('div', { class: 'choix-voix', role: 'group', 'aria-label': 'Voix à enregistrer' });
+  const prend = (v: Voix): void => {
+    if (rec) { info.textContent = 'Arrête d’abord la prise en cours.'; return; }
+    voix = v;
+    choix.replaceChildren(...VOIX.map((x) => h('button', { class: x === v ? 'btn principal' : 'btn', type: 'button', 'aria-pressed': String(x === v), onclick: () => prend(x) }, `Voix ${x}`)));
+    liste.replaceChildren(...SONS.map((s) => h('li', {}, h('b', { class: `gros ${s.groupe}` }, s.lettre), h('div', {}, ligne(s.id, 'son', `Le son, ${seTient(s) ? 'tiens 1 seconde' : 'd’un coup'} : ${s.dire}`), ligne(s.id, 'mot', `Le mot : ${s.mot.join('')}`)))));
+    compte();
+  };
   d.replaceChildren(h('form', { method: 'dialog' }, h('button', { class: 'rond', 'aria-label': 'Fermer', html: icon.cross })), h('h2', {}, 'Studio voix'),
-    h('p', {}, 'Dis le son, pas le nom de la lettre : « ssss », pas « esse ». Parle normalement, dans une pièce calme, à une main du micro. Les silences sont coupés tout seuls.'),
+    h('p', {}, 'Dis le son, pas le nom de la lettre : « ssss », pas « esse ». Quand c’est écrit « tiens », garde le son une seconde environ, sans changer de hauteur. Sinon, dis-le d’un coup. Parle normalement, dans une pièce calme, à une main du micro. Les silences sont coupés tout seuls.'),
+    choix,
     h('div', { class: 'suivi' }, jauge, info, h('button', { class: 'btn principal', type: 'button', onclick: () => void exporte() }, 'Exporter les voix')),
-    h('ol', { class: 'liste' }, ...SONS.map((s) => h('li', {}, h('b', { class: `gros ${s.groupe}` }, s.lettre), h('div', {}, ligne(s.id, 'son', `Le son : ${s.dire}`), ligne(s.id, 'mot', `Le mot : ${s.mot.join('')}`))))));
-  compte();
+    liste);
+  prend(1);
   d.onclose = () => { rec?.stop(); micro?.getTracks().forEach((t) => t.stop()); micro = null; history.replaceState(null, '', location.pathname + location.search); fini(); };
   d.showModal(); d.scrollTop = 0;
 }

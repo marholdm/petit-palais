@@ -2,6 +2,7 @@
 import json, sys
 import numpy as np
 from shapely.geometry import Polygon, Point, LineString
+from langue import langue, POINTE
 def load(f):
     V=[];G={};g=None
     for l in open(f):
@@ -72,7 +73,7 @@ for i,n in enumerate(names):
     UB=np.vstack([wall[:7,0,:2], uf if op<.5 else uf, ve[1:],pal[1:-1],[utip],lipU[1:]])
     # partie visible de la langue : au-dessus de l'épiglotte
     et=epi[3,0,:2]; k0=int(np.argmax(tm[:,1]>et[1]))
-    kt=int(np.argmax(tm[:,0]+.25*tm[:,1])) ; kt=max(kt,k0+4)
+    kt=int(np.argmax(tm[:,0]+.25*tm[:,1])) ; kt=min(max(kt,k0+4),32)   # au-delà, le modèle replie la surface sous la pointe
     LB=np.vstack([low[0:3,0,:2],[epi[0,4,:2]],[epi[1,4,:2]],[epi[2,4,:2]],[et],tm[k0:kt+1],[ltip],lipL[1:]])
     lb=resample(LB,160); mid=[];gap=[]
     for p in lb:
@@ -101,11 +102,16 @@ for i,n in enumerate(names):
             d=np.sqrt(((Td-np.array([x,yy[b],zz[b]]))**2).sum(1)).min()
             hz=np.hypot(Td[:,0]-x,Td[:,2]-zz[b]); m=hz<.07
             C[a,b]=0 if (m.any() and Td[m,1].max()>=yy[b]-.02) else d
-    out[n]=dict(T=T,U=ul,L=ll,V=vel,W=wall,F=low,E=epi[:,:5],Uv=uv[:,:5],J=[float(ang),*map(float,tr)],A=path,C=np.clip(C,0,1),op=op)
+    def voute(x,z):
+        kk=int(np.clip(np.searchsorted(rf[:,0,0],x)-1,0,len(rf)-2)); t=float(np.clip((x-rf[kk,0,0])/max(1e-6,rf[kk+1,0,0]-rf[kk,0,0]),0,1)); sec=rf[kk]*(1-t)+rf[kk+1]*t
+        return 9. if x<-.3 or x>4.55 else float(np.interp(z,sec[:,2],sec[:,1]))
+    dos,dessous=langue(T,low[:,0,:2],voute)
+    tour=Polygon(np.vstack([dos[:,0,:2],dessous[POINTE:36,3,:2][::-1]])); assert tour.is_valid,f'{n} : le contour de la langue se croise'
+    out[n]=dict(T=dos,D=dessous,U=ul,L=ll,V=vel,W=wall,F=low,E=epi[:,:5],Uv=uv[:,:5],J=[float(ang),*map(float,tr)],A=path,C=np.clip(C,0,1),op=op)
     rep[n]=dict(gap=gmin,at=tm[k0:kt+1][j].round(2).tolist(),lip=round(float(lipgap),2),dents=round(float(utip[1]-ltip[1]),2),tip=tm[kt].round(2).tolist(),top=[float(tm[k0:kt+1][np.argmax(tm[k0:kt+1,1])][0].round(2)),float(tm[k0:kt+1,1].max().round(2))],port=round(float(uv[1,4,0]-np.interp(uv[1,4,1],wall[:,0,1],wall[:,0,0])),2),labdent=round(float(near(utip,lipL)[1]),2),jerr=round(float(err),3),larg=round(float(2*ul[-1,1,2]),2),av=round(float(lipU[:,0].max()),2))
-    print(n,{k:(round(v,2) if isinstance(v,float) else v) for k,v in rep[n].items()})
+    print(n,'langue: long %.1f large %.1f epais a 1 cm %.2f'%(np.hypot(*(dos[-1,0,:2]-[dos[:,0,0].min(),dos[-1,0,1]])),2*dos[...,2].max(),LineString(dessous[POINTE:,3,:2]).distance(Point(dos[31,0,:2]))),{k:(round(v,2) if isinstance(v,float) else v) for k,v in rep[n].items()})
 D3=lambda a:np.round(np.asarray(a,float).ravel()*100).astype(int).tolist()
-data={'S':S.tolist(),'sons':{n:{**{k:D3(o[k]) for k in ('T','U','L','V','W','F','E','Uv','A','C')},'J':[round(v,4) for v in o['J']],'op':o['op'],'at':rep[n]['at'],'m':{k:float(rep[n][k]) for k in ('gap','lip','dents','port','labdent','av')},'top':rep[n]['top']} for n,o in out.items()}}
+data={'S':S.tolist(),'sons':{n:{**{k:D3(o[k]) for k in ('T','D','U','L','V','W','F','E','Uv','A','C')},'J':[round(v,4) for v in o['J']],'op':o['op'],'at':rep[n]['at'],'m':{k:float(rep[n][k]) for k in ('gap','lip','dents','port','labdent','av')},'top':rep[n]['top']} for n,o in out.items()}}
 P0=out['a']; data['palais']=D3(load_pal:=part(ref,'UPPER COVER').reshape(23,11,3)[13:,5:])
 data['formants']=json.load(open('formants.json')) if __import__('os').path.exists('formants.json') else {}
 json.dump(data,open('../src/data/bouche.json','w'),ensure_ascii=False,separators=(',',':')); print(__import__('os').path.getsize('../src/data/bouche.json'))

@@ -3,7 +3,7 @@ import {
   MeshLambertMaterial, MeshPhysicalMaterial, PCFShadowMap, PerspectiveCamera, PMREMGenerator, RingGeometry, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { POSES, type P2, type Pose } from '../pose.ts';
+import { POSES, profilLangue, type P2, type Pose } from '../pose.ts';
 import { Souffle, type Air } from './air.ts';
 import { doux } from './formes.ts';
 import { C } from './palette.ts';
@@ -30,6 +30,8 @@ export class Decor {
   private taille = { w: 1, h: 1 }; private t = 0;
   /** Zone libre de l'écran, en fractions : le visage s'y centre. */
   cadre = { x: 0, y: 0, w: 1, h: 1 };
+  /** Cadre affiché : il rejoint l'autre en douceur quand la fiche s'ouvre ou se replie. */
+  private cadreV: { x: number; y: number; w: number; h: number } | null = null;
   air: Air = { voie: 'nez', bloque: false, voix: false, cotes: false, frotte: false, respire: true };
   ouvertureGlotte = 1;
 
@@ -50,11 +52,11 @@ export class Decor {
     this.scene.add(new HemisphereLight('#fff6ea', '#a89be6', 1.15));
     const s = this.soleil; s.position.set(16, 26, -30); s.target.position.set(0, -2, 0); s.castShadow = true; s.shadow.mapSize.set(2048, 2048);
     s.shadow.bias = -0.0008; s.shadow.normalBias = 0.05; s.shadow.radius = 4;
-    Object.assign(s.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 5, far: 90 });
+    Object.assign(s.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 5, far: 90 });
     this.scene.add(s, s.target);
     // Socle, pré et collines
-    const socle = new Mesh(new CylinderGeometry(9.2, 9.8, 1.5, 64), mat(C.creme)); socle.position.set(-2.6, -12.7, 0);
-    const lisere = new Mesh(new CylinderGeometry(9.9, 9.9, 0.5, 64), mat(C.orange)); lisere.position.set(-2.6, -13.5, 0);
+    const socle = new Mesh(new CylinderGeometry(9.2, 9.8, 1.5, 64), mat(C.creme)); socle.position.set(-4.6, -12.7, 0);
+    const lisere = new Mesh(new CylinderGeometry(9.9, 9.9, 0.5, 64), mat(C.orange)); lisere.position.set(-4.6, -13.5, 0);
     const pre = new Mesh(new CircleGeometry(150, 64).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: '#ddfb8e' })); pre.position.y = -13.75;
     for (const m of [socle, lisere, pre]) { m.receiveShadow = true; m.castShadow = m !== pre; this.scene.add(m); }
     for (const [x, z, a, h, c] of [[60, 120, 60, 15, '#9fe08a'], [-50, 125, 70, 19, '#c4ee74'], [5, 140, 60, 24, '#8fdaa0']] as const) {
@@ -68,7 +70,7 @@ export class Decor {
     this.anneau = new Mesh(new RingGeometry(0.42, 0.56, 40).rotateY(Math.PI), aplat(C.citron)); this.anneau.renderOrder = 31; this.anneau.visible = false; this.scene.add(this.anneau);
     this.fantome.renderOrder = 29; this.fantome.visible = false; this.fantome.frustumCulled = false; this.scene.add(this.fantome);
   }
-  resize(w: number, h: number): void { this.taille = { w, h }; this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); }
+  resize(w: number, h: number): void { if (w === this.taille.w && h === this.taille.h) return; this.cadreV = null; this.taille = { w, h }; this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.renderer.setSize(w, h, false); }
   vue(v: Vue, net = false): void { this.az = VUES[v].az; this.el = VUES[v].el; if (net) { this.azV = this.az; this.elV = this.el; } }
   get vueActuelle(): Vue { return this.az > ENTIERE ? 'face' : this.az > 0.6 ? 'moitie' : 'cote'; }
   get enCoupe(): boolean { return this.azV < ENTIERE; }
@@ -80,7 +82,7 @@ export class Decor {
   /** Contour de la langue de l'autre son, pour comparer. */
   compare(id: string | null): void {
     this.fantome.visible = !!id; if (!id) return;
-    const T = POSES[id].T, l: P2[] = []; for (let i = 3; i < 35; i++) l.push([T[i * 21], T[i * 21 + 1]]);
+    const l = profilLangue(POSES[id], 3);
     const d = doux(l, 2, false), a: number[] = [], idx: number[] = [], e = 0.075;
     d.forEach((p, i) => { const q = d[Math.min(i + 1, d.length - 1)], o = d[Math.max(i - 1, 0)], tx = q[0] - o[0], ty = q[1] - o[1], n = Math.hypot(tx, ty) || 1; a.push(p[0] - (ty / n) * e, p[1] + (tx / n) * e, -0.45, p[0] + (ty / n) * e, p[1] - (tx / n) * e, -0.45); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); });
     this.fantome.geometry.dispose(); this.fantome.geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(a), 3)).setIndex(idx);
@@ -88,11 +90,12 @@ export class Decor {
 
   private place(dt: number): void {
     const k = 1 - Math.exp(-dt * 6); this.azV += (this.az - this.azV) * k; this.elV += (this.el - this.elV) * k;
-    const { w, h } = this.taille, c = this.cadre, face = Math.min(1, Math.max(0, (this.azV - 0.75) / 0.6));
+    if (this.cadreV) for (const n of ['x', 'y', 'w', 'h'] as const) this.cadreV[n] += (this.cadre[n] - this.cadreV[n]) * k;
+    const { w, h } = this.taille, c = (this.cadreV ??= { ...this.cadre }), face = Math.min(1, Math.max(0, (this.azV - 0.75) / 0.6));
     // Hauteur et largeur à garder visibles dans la zone libre, en centimètres.
-    const H = 17.5 + face * 7.5, W = 15.5 + face * 2.5, fw = w * c.w, fh = h * c.h, cm = Math.max(H / fh, W / fw) / this.zoom;
+    const H = 17.5 + face * 9.5, W = 15.5 + face * 4, fw = w * c.w, fh = h * c.h, cm = Math.max(H / fh, W / fw) / this.zoom;
     const f = Math.tan((this.cam.fov * Math.PI) / 360), D = (cm * h) / 2 / f;
-    const cible = new Vector3(1.1 - face * 1, -1.6 + face * 5.7, 0);
+    const cible = new Vector3(1.1 - face * 2.5, -1.6 + face * 9.2, 0);
     // De face, la lumière vient de devant : sinon l'ombre du nez barre le visage.
     this.soleil.position.set(16 + face * 18, 26, -30 + face * 18);
     const d = new Vector3(Math.sin(this.azV) * Math.cos(this.elV), Math.sin(this.elV), -Math.cos(this.azV) * Math.cos(this.elV));

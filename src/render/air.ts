@@ -39,7 +39,7 @@ export function routes(p: Pose): { bouche: Route; nez: Route; glotte: number; fo
   const n: P3[] = [];
   for (const q of b) { if (q[1] >= bas) { const r = n[n.length - 1]; if (r) { const t = (bas - r[1]) / (q[1] - r[1] || 1); n.push([r[0] + (q[0] - r[0]) * t, bas, 0.6]); } break; } n.push(q); }
   const derriere = dos.sort((u, v) => u[1] - v[1]).map(([x, y]): P3 => { const m = mur(y); return [(x + m) / 2, y, Math.max(0.2, x - m)]; });
-  const nez = route([...tronc, ...n, ...derriere, ...doux([[-2.25, 0.9], [-1.95, 1.8], [-1.1, 2.6], [0.6, 3.1], [2.6, 3.2], [4.4, 2.95], [5.9, 2.45], [6.85, 1.8], [7.1, 0.9], [7.25, -0.1]] as P2[], 1, false).map(([x, y]): P3 => [x, y, 0.8])]);
+  const nez = route([...tronc, ...n, ...derriere, ...doux([[-2.25, 0.9], [-2.05, 2.1], [-1.5, 3.2], [-0.6, 3.8], [1, 4.1], [2.8, 4.28], [4.6, 4.15], [5.8, 3.4], [6.8, 2.7], [7.08, 1.7], [7.15, 0.7], [7.25, -0.1]] as P2[], 1, false).map(([x, y]): P3 => [x, y, 0.8])]);
   const plusPres = (r: Route, x: number, y: number): number => { let k = 0, m = 99; for (let i = 0; i < N; i++) { const d = Math.hypot(r.x[i] - x, r.y[i] - y); if (d < m) { m = d; k = i; } } return k * r.pas; };
   const k = resserrement(p), fin = n[n.length - 1];
   return { bouche, nez, glotte: plusPres(bouche, A[0], A[1]), fourche: plusPres(nez, fin[0], fin[1]), serre: plusPres(bouche, A[k * 3], A[k * 3 + 1]) };

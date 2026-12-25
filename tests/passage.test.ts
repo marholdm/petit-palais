@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copie, demiOuverture, melange, POSES } from '../src/pose.ts';
+import { copie, corpsLangue, demiOuverture, melange, POSES, type P2 } from '../src/pose.ts';
 import { routes } from '../src/render/air.ts';
 import { levres, pointLevre } from '../src/render/tete.ts';
 import { SONS } from '../src/sons.ts';
@@ -19,6 +19,11 @@ describe("le passage direct d'un son à l'autre", () => {
     const q = copie(POSES.a); let pire = 0, ou = '';
     for (const a of ids) for (const b of ids) if (a !== b) for (const t of [0.25, 0.5, 0.75]) { melange(q, POSES[a], POSES[b], t); const e = traverse(q) - Math.max(traverse(POSES[a]), traverse(POSES[b])); if (e > pire) { pire = e; ou = `${a} ${b}`; } }
     expect(pire, ou).toBeLessThan(0.1);
+  });
+  it("le contour de la langue ne se croise jamais, même entre deux sons", () => {
+    const q = copie(POSES.a), cote = (a: P2, b: P2, c: P2): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const croise = (c: P2[]): boolean => { for (let i = 0; i < c.length - 1; i++) for (let j = i + 2; j < c.length - 1; j++) if (cote(c[i], c[i + 1], c[j]) * cote(c[i], c[i + 1], c[j + 1]) < -1e-7 && cote(c[j], c[j + 1], c[i]) * cote(c[j], c[j + 1], c[i + 1]) < -1e-7) return true; return false; };
+    for (const a of ids) for (const b of ids) if (a !== b) { melange(q, POSES[a], POSES[b], 0.5); const c = corpsLangue(q); expect(croise([...c, c[0]].slice(0, -1)), a + b).toBe(false); }
   });
   it("la largeur des lèvres et la route de l'air changent sans saut", () => {
     const q = copie(POSES.a);

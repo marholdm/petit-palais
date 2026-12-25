@@ -24,7 +24,7 @@ export class Cadrans {
 
   /** Lèvres de face, à l'échelle : la hauteur et la largeur du trou sont celles du modèle. */
   levres(p: Pose, etire: number, sourire: number): void {
-    const g = this.l[1], k = 24, X = (z: number): number => D / 2 + z * k, L = levres(p, etire, sourire), Y = (y: number): number => D / 2 - (y - L.yc) * k;
+    const g = this.l[1], k = 21, X = (z: number): number => D / 2 + z * k, L = levres(p, etire, sourire), Y = (y: number): number => D / 2 - (y - L.yc) * k;
     rond(g, this.peau);
     const tour = (de: number, a: number, src: Float32Array): P[] => Array.from({ length: 25 }, (_, i): P => {
       const t = (i / 24) * Math.PI, q = Math.PI / 2 - t; let y = 0, z = 0, r = de === 1 ? 9 : 0;
