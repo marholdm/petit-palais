@@ -8,3 +8,4 @@ dist-single
 __pycache__
 modele/mesh
 modele/*.json
+modele/irm/brut

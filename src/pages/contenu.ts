@@ -28,6 +28,7 @@ const cordes = (s: Son): string => (s.voix ? 'Elles vibrent' : 'Écartées, sans
 const FORME: Record<Forme, string> = {
   irm: 'La position vient d’un modèle réglé sur les IRM d’un homme de langue allemande, qui a ce son ou un son très proche.',
   ajustee: 'La position a été mesurée par IRM chez un homme de langue allemande, puis réglée pour que le son calculé ait les fréquences moyennes de cette voyelle chez des francophones.',
+  calee: 'La position vient d’un modèle, dont la langue a été rapprochée de celle de quatre personnes francophones, mesurée par IRM. Quand deux sons ont la même position, comme « p » et « b », un seul des deux a été mesuré.',
   deduite: 'Ce son n’a pas été mesuré tel quel : la position est adaptée d’un son voisin, en suivant les études citées.',
 };
 /** Les trois sons qui ont le moins de différences avec celui-ci, ceux de son groupe d'abord. */
@@ -197,7 +198,7 @@ export const llms = (): string => `# Petit Palais
 
 > Site gratuit, en français, qui montre en 3D comment la bouche fabrique les ${SONS.length} sons du français : lèvres, langue, palais, voile du palais, cordes vocales et trajet de l'air. Sans inscription. À ne pas confondre avec le musée parisien du même nom.
 
-Les formes viennent de VocalTractLab (Peter Birkholz), un modèle réglé sur les IRM d'un homme de langue allemande, puis adapté au français d'après des études de phonétique. Chaque fiche dit si sa forme est mesurée, ajustée ou déduite. Le visage est dessiné, sans mesure. Aucune forme n'a été relue par un ou une orthophoniste : le site aide à comprendre, il ne remplace pas un suivi.
+Les formes viennent de VocalTractLab (Peter Birkholz), un modèle réglé sur les IRM d'un homme de langue allemande, puis adapté au français d'après des études de phonétique. Pour 16 sons, la langue est réglée sur les IRM de quatre francophones. Chaque fiche dit si sa forme est mesurée, ajustée, réglée sur des francophones ou déduite. Le visage est dessiné, sans mesure. Aucune forme n'a été relue par un ou une orthophoniste : le site aide à comprendre, il ne remplace pas un suivi.
 
 Pour ouvrir un son dans la bouche en 3D : ${SITE}/?son= suivi du symbole phonétique, par exemple ${SITE}/?son=y
 

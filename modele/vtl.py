@@ -1,8 +1,8 @@
 """Accès au modèle VocalTractLab (paquet vocaltractlab-cython, licence GPL 3)."""
-import ctypes as C, os, numpy as np
+import ctypes as C, glob, os, numpy as np
 import importlib.util
 S=os.path.dirname(importlib.util.find_spec('vocaltractlab_cython').origin)+'/'
-L=C.CDLL(S+'libVocalTractLabApi.so')
+L=C.CDLL(glob.glob(S+'libVocalTractLabApi.*')[0])   # .so sous Linux, .dylib sous macOS
 assert L.vtlInitialize((S+'resources/JD3.speaker').encode())==0
 NAMES='HX HY JX JA LP LD VS VO TCX TCY TTX TTY TBX TBY TRX TRY TS1 TS2 TS3'.split()
 D=C.c_double

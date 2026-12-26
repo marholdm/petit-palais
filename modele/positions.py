@@ -2,6 +2,9 @@
 import json, os, shutil
 from voyelles import *
 V={k:np.array(v) for k,v in json.load(open('vowels.json')).items()}
+# Réglages sur la langue médiane de francophones (calage.py). Les sons déduits d'un autre en profitent aussi.
+CAL={} if os.environ.get('SANS_CALAGE') else {k:np.array(v) for k,v in json.load(open('irm/calages.json')).items()}
+V.update({k:v for k,v in CAL.items() if k in V})
 P=dict(V)
 lab,tt,la,sz,sh,fv,k_,r_=[shape(n+'(a)') for n in ['ll-labial-closure','tt-alveolar-closure','tt-alveolar-lateral','tt-alveolar-fricative','tt-postalveolar-fricative','ll-dental-fricative','tb-velar-closure','tb-uvular-fricative']]
 N=.5
@@ -29,6 +32,12 @@ P['ɲ']=tw(pal,TBY=2.1,TCY=-.45,TS3=0,VO=N)
 P['j']=tw(shape('i'))
 P['ɥ']=tw(shape('y'))
 P['w']=tw(shape('u'))
+for n,v in CAL.items():
+    if n not in V: P[n]=v
+for a_,b_ in ('pb','td','fv','ʃʒ'):
+    if a_ in CAL: P[b_]=P[a_]
+if 'p' in CAL: P['m']=tw(P['p'],VO=N)
+if 't' in CAL: P['n']=tw(P['t'],VO=N)
 P['repos']=tw(shape('@'),LD=-.1,JA=-1.2,VO=N,VS=0,TTY=-.75)
 if __name__=='__main__':
     shutil.rmtree('mesh',ignore_errors=True); os.mkdir('mesh')

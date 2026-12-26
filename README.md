@@ -40,7 +40,31 @@ Le modèle de départ est VocalTractLab (Peter Birkholz), locuteur JD3 : une bou
 
 Formants visés et obtenus (Hz) : voir `formants` dans `src/data/bouche.json`. Écart maximal : 6 % sur F1, 3 % sur F2. Sur F3, le « ou » reste 17 % trop haut.
 
-Les valeurs visées viennent du tableau 1 de Meunier (chapitre de phonétique acoustique, HAL hal-00250272), lu dans un extrait de recherche : le PDF n'était pas accessible. **À revérifier sur le document.**
+Les valeurs visées viennent du tableau 1 de Meunier (chapitre de phonétique acoustique, HAL hal-00250272), vérifiées sur le document.
+
+## La langue face à des francophones
+
+Les IRM 3D d'[Isaieva et coll., 2021](https://www.nature.com/articles/s41597-021-01041-3) montrent 25 positions utiles ici. `modele/irm/` relève la langue dans la coupe du milieu chez les quatre personnes dont l'article juge les images bonnes (P1, P5, P6 : hommes ; P10 : femme), cale chaque palais sur celui du modèle, et compare. Un son est « hors » quand le modèle est plus loin de la médiane des quatre qu'aucune d'elles ne l'est des trois autres.
+
+Avant réglage, neuf positions étaient hors, avec une langue le plus souvent trop basse : è, eu (fleur), on, r, t, n, ch, f, m et p (m et p ont la même langue). `modele/calage.py` les rapproche de la médiane, sans perdre les fréquences des voyelles ni les contacts des consonnes. « In », « an » et le « o » de « pomme » sont réglés aussi.
+
+| Son | Écart à la médiane, avant (mm) | Après (mm) |
+|---|---|---|
+| è | 7,6 | 4,3 |
+| eu (fleur) | 6,3 | 1,3 |
+| o (pomme) | 5,8 | 1,6 |
+| in / an / on | 2,3 / 4,4 / 9,7 | 0,4 / 0,4 / 2,6 |
+| p / m / f | 4,9 / 7,9 / 6,5 | 1,8 / 1,7 / 0,4 |
+| t / n | 6,2 / 7,1 | 3,3 / 4,1 |
+| ch | 3,2 | 1,0 |
+
+Ce qui reste :
+
+- le « r » est à 5,7 mm, hors de la variation normale. Chez ces quatre personnes, le voile descend vers la langue ; dans le modèle il reste relevé, et la langue recule trop. Non réglé ;
+- le « t » est juste à la limite : 3,3 mm, contre 3,2 au plus entre les sujets ;
+- « gn », « ng », « un » et le « e » de « le » n'ont pas d'IRM fixe dans ce jeu. Ils restent déduits ;
+- pour o (vélo), ou, l et c, le contour d'une des quatre personnes décroche par endroits. La médiane y résiste, mais l'écart entre les personnes est surestimé : « dans la norme » y prouve moins ;
+- quatre personnes, allongées, qui tiennent le son sept secondes dans le bruit. Les lèvres et le voile n'ont pas été comparés.
 
 ## La langue
 
@@ -79,15 +103,25 @@ Le contact avec le palais et l'acoustique sont toujours calculés sur la surface
 - L'entrée du larynx, lissée en entonnoir.
 - La vitesse de l'air et des cordes vocales, très ralentie.
 
-Le dos de la langue n'a pas été mesuré face à des IRM de francophones, et rien n'a été relu par un·e orthophoniste. Le jeu de données d'Isaieva et coll. (10 personnes, licence CC0) permettrait de le faire.
+Rien n'a été relu par un·e orthophoniste.
 
 ## Refaire les formes
 
 ```bash
 cd modele && pip install -r requirements.txt
 python voyelles.py    # 5 à 10 min, écrit vowels.json
+python calage.py ɔ    # facultatif, pour chacun des sons de REGLES, puis sans argument : irm/calages.json
 python positions.py   # les 36 positions et leurs surfaces 3D
 python export.py      # complète la langue (langue.py) et écrit src/data/bouche.json
+```
+
+Pour refaire la mesure sur les IRM (600 Mo environ, dans `modele/irm/brut`, hors du dépôt) :
+
+```bash
+cd modele/irm
+python telecharge.py
+python contours.py P1   # puis P5, P6, P10 ; regarder les planches brut/*.png
+python compare.py       # affiche les écarts, écrit langues.json
 ```
 
 ## Code
