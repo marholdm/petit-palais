@@ -49,7 +49,9 @@ export class App {
     const taille = (): void => this.taille(); addEventListener('resize', taille); const vu = new ResizeObserver(taille); vu.observe(this.scene); vu.observe(ui); vu.observe(this.choix); taille();
     addEventListener('keydown', (e) => { if (document.querySelector('dialog[open]')) return; if (e.key === 'Escape' && this.compare) this.bascule('compare'); });
     void charge().then(() => { if (this.son) this.ecrit(); this.montreVoix(); });
-    const s = decodeURIComponent(new URLSearchParams(location.search).get('son') ?? ''); if (PAR_ID[s]) this.choisit(s);
+    // `/?son=u` ouvre un son, `/?son=u&avec=y` le compare à un autre.
+    const [s, avec] = ['son', 'avec'].map((k) => new URLSearchParams(location.search).get(k) ?? '');
+    if (PAR_ID[s]) { if (PAR_ID[avec] && avec !== s) { this.choisit(avec); this.bascule('compare'); } this.choisit(s); }
   }
 
   // --- Mise en page
@@ -136,7 +138,7 @@ export class App {
       h('ul', {}, h('li', {}, "Le modèle de départ est une seule personne, et elle n’est pas francophone. Pour 16 sons, la langue a été réglée sur les IRM de quatre francophones. Ta bouche est différente, et il y a souvent plusieurs façons de faire le même son."), h('li', {}, "Quand on parle, chaque son est influencé par ses voisins. Ici, chacun est montré seul ; la position des consonnes vient d’une syllabe en « a », alors que la voix les dit avec un petit « e » ou toutes seules."), h('li', {}, "Les consonnes qui bloquent l’air recommencent en boucle, au ralenti. La bouche s’ouvre un peu vers un « a », pour montrer l’air qui part."), h('li', {}, 'Les visages ont tous la même bouche : seul le dessin autour change.'), h('li', {}, 'Le modèle ne décrit que le dessus de la langue. Le reste est dessiné : le bout et le dessous d’après les IRM de francophones, la largeur d’après une moyenne mesurée. Les traits dans la langue montrent le sens des fibres du muscle.'), h('li', {}, 'Le nez est ouvert sur le côté : la cloison du milieu est retirée. Les cornets sont des reliefs de chair qui le remplissent presque ; l’air passe dans les fentes. Ils sont dessinés d’après l’IRM d’une seule personne, et changent d’une personne à l’autre.'), h('li', {}, 'Le visage, les cheveux, le cerveau, les vertèbres et la face cachée du voile du palais sont dessinés pour se repérer. La taille de la tête, du cou et des oreilles suit la moyenne de 4 082 hommes.'), h('li', {}, "Les cordes vocales vibrent plus de cent fois par seconde : l’image est très ralentie.")),
       h('p', {}, "Ce site aide à comprendre. Il ne remplace pas le travail avec un·e orthophoniste."),
       h('h3', {}, 'Sources'), h('ul', {}, ...Object.values(SOURCES).map((s) => h('li', {}, h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.court), `, ${s.titre}. ${s.note}`))),
-      h('p', { class: 'mini' }, 'VocalTractLab est un logiciel libre (licence GPL 3). Petit Palais reprend ses données, sous la même licence.'));
+      h('p', {}, h('a', { href: import.meta.env.RACINE + 'methode' }, 'Lire la méthode, signaler une erreur')), h('p', { class: 'mini' }, 'VocalTractLab est un logiciel libre (licence GPL 3). Petit Palais reprend ses données, sous la même licence.'));
     d.showModal(); d.scrollTop = 0;
   }
 

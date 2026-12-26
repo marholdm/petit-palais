@@ -25,7 +25,7 @@ export function pagesDeTexte(): Plugin {
     configureServer(serveur) {
       serveur.middlewares.use((req, res, suite) => {
         const chemin = (req.url ?? '').split('?')[0].slice(1);
-        if (!/^(sitemap\.xml|llms\.txt|voyelles|consonnes|alphabet-phonetique|sons\/[\w-]+)$/.test(chemin)) return suite();
+        if (!/^(sitemap\.xml|llms\.txt|voyelles|consonnes|alphabet-phonetique|methode|(sons|comparer)\/[\w-]+)$/.test(chemin)) return suite();
         void (async () => {
           const c = await contenu(), t = textes(c)[chemin], p = c.pages(voix()).find((x) => x.chemin === chemin);
           if (!t && !p) return suite();
@@ -36,10 +36,12 @@ export function pagesDeTexte(): Plugin {
     },
     transformIndexHtml: {
       order: 'post',
-      handler(page, { bundle, path }) {
+      async handler(page, { bundle, path }) {
+        // Les liens vers toutes les fiches, dans la présentation de l'accueil.
+        if (page.includes('<!-- fiches -->')) page = page.replace('<!-- fiches -->', (await contenu()).liensAccueil());
         // La police est préchargée, sinon le titre change de forme en route.
         const police = Object.keys(bundle ?? {}).find((f) => /fredoka-latin-wght.*\.woff2$/.test(f)); if (!police) return page;
-        let r = page.replace('</title>', `</title>\n    <link rel="preload" href="${path.startsWith('/sons/') ? '../' : './'}${police}" as="font" type="font/woff2" crossorigin />`);
+        let r = page.replace('</title>', `</title>\n    <link rel="preload" href="${path.lastIndexOf('/') > 0 ? '../' : './'}${police}" as="font" type="font/woff2" crossorigin />`);
         // Sur l'accueil, la feuille de style passe en fin de page : dans le <head>, elle retarderait l'écran de chargement, qui a ses propres styles.
         const css = path === '/index.html' && r.match(/\s*<link rel="stylesheet"[^>]*>/)?.[0];
         if (css) r = r.replace(css, '').replace('</body>', `${css.trim()}\n  </body>`);

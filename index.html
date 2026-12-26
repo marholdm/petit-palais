@@ -27,10 +27,12 @@
       {
         "@context": "https://schema.org",
         "@graph": [
-          { "@type": "WebSite", "@id": "https://palais.marhold.fr/#site", "name": "Petit Palais", "alternateName": "Petit Palais, les sons du français en 3D", "url": "https://palais.marhold.fr/", "inLanguage": "fr" },
+          { "@type": "WebSite", "@id": "https://palais.marhold.fr/#site", "name": "Petit Palais", "alternateName": "Petit Palais, les sons du français en 3D", "url": "https://palais.marhold.fr/", "inLanguage": "fr", "publisher": { "@id": "https://palais.marhold.fr/#auteur" } },
+          { "@type": "Person", "@id": "https://palais.marhold.fr/#auteur", "name": "Marhold", "url": "https://github.com/marholdm" },
           {
             "@type": ["WebApplication", "LearningResource"],
             "name": "Petit Palais",
+            "author": { "@id": "https://palais.marhold.fr/#auteur" },
             "url": "https://palais.marhold.fr/",
             "image": "https://palais.marhold.fr/og.jpg",
             "description": "Les 36 sons du français en 3D : on voit bouger la langue, les lèvres, le palais et les cordes vocales.",
@@ -62,12 +64,14 @@
       #boot { position: fixed; inset: 0; z-index: 60; overflow: auto; display: grid; align-content: safe center; justify-items: center; gap: 24px; padding: 24px 20px; box-sizing: border-box; background: #4a44d4; color: #fff3df; font: 450 19px/1.4 'Fredoka Variable', system-ui, sans-serif; text-align: center; transition: opacity .35s, visibility .35s; }
       .ready #boot { opacity: 0; visibility: hidden; }
       #boot h1 { margin: 0; font-size: clamp(46px, 11vw, 84px); line-height: .9; font-weight: 640; letter-spacing: -.025em; color: #e6f25c; }
-      #boot p { margin: 0; max-width: 34ch; text-wrap: balance; }
+      #boot h1 { order: -2; } #boot-mot { order: -1; }
+      #boot p, #boot-mot { margin: 0; max-width: 34ch; text-wrap: balance; }
       #boot a { color: inherit; text-underline-offset: 4px; }
       #boot .besoin { padding: 14px 20px; border-radius: 16px; background: #fff3df; color: #27235f; font-weight: 560; }
       html:not(.js) #boot-mot:not(.echec), .js #presentation { display: none; }
       #presentation { max-width: 640px; text-align: left; line-height: 1.5; }
       #presentation h2 { margin: 26px 0 8px; font-size: 25px; line-height: 1.15; font-weight: 600; color: #e6f25c; }
+      #presentation h3 { margin: 16px 0 4px; font-size: 19px; line-height: 1.2; font-weight: 600; }
       #presentation p { max-width: none; margin: 0 0 12px; text-wrap: pretty; }
       #presentation ul { margin: 0 0 12px; padding-left: 22px; } #presentation li { margin-bottom: 6px; }
       /* Barre sans pourcentage : l'avancement réel n'est pas connu. Seule la position bouge, pour rester fluide pendant que la 3D se prépare. */
@@ -81,7 +85,6 @@
   <body>
     <div id="boot">
       <h1>Petit Palais</h1>
-      <p id="boot-mot" role="status">Chargement…</p>
       <div id="boot-barre" aria-hidden="true"></div>
       <noscript><p class="besoin">Active JavaScript dans ton navigateur, puis recharge la page pour voir la bouche en 3D. Les fiches ci-dessous se lisent sans.</p></noscript>
       <div id="presentation">
@@ -93,11 +96,15 @@
           <li><a href="./voyelles">Comment se forment les voyelles</a> : la langue, les lèvres et le passage du nez.</li>
           <li><a href="./consonnes">Comment se forment les consonnes</a> : là où l'air est bloqué, et là où il frotte.</li>
           <li><a href="./alphabet-phonetique">L'alphabet phonétique du français</a> : les 36 symboles, avec un mot pour chacun.</li>
+          <li><a href="./methode">La méthode</a> : ce qui est mesuré, ce qui est dessiné et ce qui n'est pas sûr.</li>
         </ul>
+        <!-- fiches -->
         <h2>D'où viennent les images</h2>
         <p>D'un modèle réglé sur les IRM d'un homme de langue allemande, puis adapté au français d'après des études de phonétique. Chaque fiche donne ses sources et dit ce qui varie d'une personne à l'autre.</p>
         <p>Ce site aide à comprendre. Il ne remplace pas le travail avec un·e orthophoniste.</p>
       </div>
+      <!-- Après la présentation et sans extrait : Google n'a pas la 3D et lirait d'abord le message d'erreur. À l'écran, il reste sous le titre. -->
+      <div id="boot-mot" role="status" data-nosnippet>Chargement…</div>
     </div>
     <div id="stage"><canvas id="scene" role="img" aria-label="Tête en 3D coupée en deux : on voit les lèvres, la langue, le palais et les cordes vocales bouger."></canvas><div id="scene-zone"></div></div>
     <main id="ui"></main>

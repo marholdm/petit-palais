@@ -135,10 +135,13 @@ python compare.py       # affiche les écarts, écrit langues.json
 
 ## Pages de texte et référencement
 
-Le site en ligne est `https://palais.marhold.fr`. La construction écrit une page lisible sans JavaScript pour chaque son (`/sons/ou-loup`), plus `/voyelles`, `/consonnes` et `/alphabet-phonetique`, ainsi que `sitemap.xml` et `llms.txt`. Tout vient de `src/sons.ts` : corriger une fiche corrige sa page.
+Le site en ligne est `https://palais.marhold.fr`. La construction écrit une page lisible sans JavaScript pour chaque son (`/sons/ou-loup`), cinq comparaisons (`/comparer/u-ou`), plus `/voyelles`, `/consonnes`, `/alphabet-phonetique` et `/methode`, ainsi que `sitemap.xml` et `llms.txt`. Tout vient de `src/sons.ts`, `src/ecritures.ts` et `src/comparaisons.ts` : corriger une fiche corrige sa page.
+
+Les mots de `src/ecritures.ts` viennent de l'OQLF, d'un précis Hachette et du Wiktionnaire. Ceux des comparaisons ont été vérifiés un par un dans le Wiktionnaire. `/?son=u&avec=y` ouvre la bouche en 3D sur une comparaison.
 
 - `src/pages/contenu.ts` : le contenu des pages. `scripts/pages-vite.ts` : leur branchement sur Vite.
 - `npm run images` refait les images des sons, l'image de partage et les icônes. À relancer quand la tête, les formes ou le favicon changent (demande Chrome).
+- `npm run vignettes` refait seulement les petites images des listes et les images de partage, à partir des images des sons. `npm run images` le lance aussi.
 
 ## Licence
 

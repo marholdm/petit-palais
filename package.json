@@ -11,7 +11,8 @@
     "build:single": "SINGLE=1 vite build --outDir dist-single",
     "preview": "vite preview",
     "test": "vitest run",
-    "images": "node scripts/images.ts"
+    "images": "node scripts/images.ts && npm run vignettes",
+    "vignettes": "node scripts/vignettes.ts"
   },
   "engines": {
     "node": ">=22.12"
