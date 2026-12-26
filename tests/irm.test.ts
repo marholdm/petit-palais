@@ -16,12 +16,16 @@ function rayon(id: string, deg: number): number {
 }
 
 describe('la langue face aux IRM de quatre francophones', () => {
-  // 5,5 mm : à peu près ce qui sépare deux personnes. Le R est connu pour en sortir (voir README).
-  it('reste à 5,5 mm de leur position médiane, 6 mm pour le R', () => {
-    for (const [id, cible] of Object.entries(irm.rayons as Record<string, (number | null)[]>)) {
+  // 5 mm : à peu près ce qui sépare deux personnes.
+  it.each([['tenus', irm.rayons, 5], ['dits dans des phrases', irm.films, 5]] as const)('reste près de leur position médiane, sons %s', (_, rayons, max) => {
+    for (const [id, cible] of Object.entries(rayons as Record<string, (number | null)[]>)) {
       const e = cible.flatMap((c, i) => { const r = rayon(id, irm.angles[i]); return c === null || Number.isNaN(r) ? [] : [(r - c) * 10]; });
       expect(e.length, id).toBeGreaterThan(10);
-      expect(Math.sqrt(e.reduce((s, v) => s + v * v, 0) / e.length), id).toBeLessThan(id === 'ʁ' ? 6 : 5.5);
+      expect(Math.sqrt(e.reduce((s, v) => s + v * v, 0) / e.length), id).toBeLessThan(max);
     }
+  });
+  it('pour le R, la luette descend tout près de la langue sans ouvrir le nez', () => {
+    const ecart = (id: string): number => { const { Uv, T } = POSES[id]; let d = 9; for (let r = 1; r < 4; r++) for (let c = 0; c < 5; c++) for (let i = 0; i < 37; i++) d = Math.min(d, Math.hypot(Uv[(r * 5 + c) * 3] - T[i * 21], Uv[(r * 5 + c) * 3 + 1] - T[i * 21 + 1])); return d; };
+    expect(ecart('ʁ')).toBeLessThan(0.25); expect(ecart('ʁ')).toBeGreaterThan(0.02); expect(POSES['ʁ'].op[0]).toBe(0);
   });
 });

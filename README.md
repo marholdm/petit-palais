@@ -44,9 +44,9 @@ Les valeurs visées viennent du tableau 1 de Meunier (chapitre de phonétique ac
 
 ## La langue face à des francophones
 
-Les IRM 3D d'[Isaieva et coll., 2021](https://www.nature.com/articles/s41597-021-01041-3) montrent 25 positions utiles ici. `modele/irm/` relève la langue dans la coupe du milieu chez les quatre personnes dont l'article juge les images bonnes (P1, P5, P6 : hommes ; P10 : femme), cale chaque palais sur celui du modèle, et compare. Un son est « hors » quand le modèle est plus loin de la médiane des quatre qu'aucune d'elles ne l'est des trois autres.
+Le jeu de données d'[Isaieva et coll., 2021](https://www.nature.com/articles/s41597-021-01041-3) contient des IRM fixes en 3D (25 positions utiles ici) et des IRM filmées de vraies phrases. `modele/irm/` relève la langue dans la coupe du milieu chez les quatre personnes dont l'article juge les images bonnes (P1, P5, P6 : hommes ; P10 : femme), cale chaque palais sur celui du modèle, et compare. Un son est « hors » quand le modèle est plus loin de la médiane des quatre qu'aucune d'elles ne l'est des trois autres.
 
-Avant réglage, neuf positions étaient hors, avec une langue le plus souvent trop basse : è, eu (fleur), on, r, t, n, ch, f, m et p (m et p ont la même langue). `modele/calage.py` les rapproche de la médiane, sans perdre les fréquences des voyelles ni les contacts des consonnes. « In », « an » et le « o » de « pomme » sont réglés aussi.
+Avant réglage, neuf positions étaient hors, avec une langue le plus souvent trop basse ou trop reculée. `modele/calage.py` les rapproche de la médiane, sans perdre les fréquences des voyelles ni les contacts des consonnes. « In », « an », « c », « ng », « s » et le « o » de « pomme » sont réglés aussi. **Aucun son mesurable n'est plus hors, sur les images fixes comme sur les films.**
 
 | Son | Écart à la médiane, avant (mm) | Après (mm) |
 |---|---|---|
@@ -55,16 +55,16 @@ Avant réglage, neuf positions étaient hors, avec une langue le plus souvent tr
 | o (pomme) | 5,8 | 1,6 |
 | in / an / on | 2,3 / 4,4 / 9,7 | 0,4 / 0,4 / 2,6 |
 | p / m / f | 4,9 / 7,9 / 6,5 | 1,8 / 1,7 / 0,4 |
-| t / n | 6,2 / 7,1 | 3,3 / 4,1 |
-| ch | 3,2 | 1,0 |
+| t / n | 6,2 / 7,1 | 2,4 / 2,5 |
+| c / ng (films) | 4,8 / 7,0 | 1,4 / 2,3 |
+| s / ch | 5,4 / 3,2 | 3,3 / 1,0 |
+| r | 5,7 | 0,5 |
 
-Ce qui reste :
-
-- le « r » est à 5,7 mm, hors de la variation normale. Chez ces quatre personnes, le voile descend vers la langue ; dans le modèle il reste relevé, et la langue recule trop. Non réglé ;
-- le « t » est juste à la limite : 3,3 mm, contre 3,2 au plus entre les sujets ;
-- « gn », « ng », « un » et le « e » de « le » n'ont pas d'IRM fixe dans ce jeu. Ils restent déduits ;
-- pour o (vélo), ou, l et c, le contour d'une des quatre personnes décroche par endroits. La médiane y résiste, mais l'écart entre les personnes est surestimé : « dans la norme » y prouve moins ;
-- quatre personnes, allongées, qui tiennent le son sept secondes dans le bruit. Les lèvres et le voile n'ont pas été comparés.
+- **Le « r ».** Dans le modèle, la langue recule jusqu'à la luette. Chez ces personnes, la luette descend se poser sur la langue, et le nez reste fermé chez trois sur quatre. `export.py` descend donc la luette.
+- **Sans image fixe : « gn », « un », le « e » de « le », « ng ».** Mesurés sur les films : 2,9, 1,2, 2,2 et 2,3 mm. « Gn » et « ng » ne reposent que sur deux mots par personne.
+- **Films contre images fixes.** Sur les mêmes sons et les mêmes personnes, les deux mesures s'écartent de 1,3 à 4,5 mm. C'est l'ordre de grandeur de l'erreur, avec la différence entre un son tenu et un son dit dans une phrase.
+- **Lèvres et voile.** Non réglés : les études ne sont pas d'accord. Lèvres pour « a » : 7 mm ici, 12 dans le modèle, 20 chez Delvaux. Voile pour les sons du nez : 3 à 5 mm ici, 7 à 13 dans le modèle, 13 à 15 chez Delvaux, dont les images ont des pixels de 3 mm. Ces mesures-ci ont été faites hors du dépôt. L'ordre des voyelles, des lèvres les plus fermées aux plus ouvertes, est à peu près le même.
+- Quatre personnes, allongées, dans le bruit. Seule la coupe du milieu est comparée, pas les bords de la langue.
 
 ## La langue
 
@@ -122,6 +122,7 @@ cd modele/irm
 python telecharge.py
 python contours.py P1   # puis P5, P6, P10 ; regarder les planches brut/*.png
 python compare.py       # affiche les écarts, écrit langues.json
+python films.py telecharge P1   # facultatif, 7 Go en tout : les films ; puis contours P1, idem pour les autres, puis compare
 ```
 
 ## Code

@@ -34,8 +34,9 @@ P['ɥ']=tw(shape('y'))
 P['w']=tw(shape('u'))
 for n,v in CAL.items():
     if n not in V: P[n]=v
-for a_,b_ in ('pb','td','fv','ʃʒ'):
+for a_,b_ in ('pb','td','fv','sz','ʃʒ','kɡ'):
     if a_ in CAL: P[b_]=P[a_]
+if 'ŋ' in CAL: P['ŋ']=tw(P['ŋ'],VO=N)
 if 'p' in CAL: P['m']=tw(P['p'],VO=N)
 if 't' in CAL: P['n']=tw(P['t'],VO=N)
 P['repos']=tw(shape('@'),LD=-.1,JA=-1.2,VO=N,VS=0,TTY=-.75)

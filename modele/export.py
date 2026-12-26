@@ -63,6 +63,13 @@ for i,n in enumerate(names):
         for _ in range(3):
             m=[pousse(uv[r,c,:2]) for r in range(4) for c in (0,4)]; m=m[int(np.argmax([np.hypot(*k) for k in m]))]
             uv[:,:,:2]+=m
+    # R : le nez reste fermé et c'est la luette qui vient se poser presque sur la langue (IRM de quatre francophones).
+    if n=='ʁ':
+        ct=resample(T[:,0,:2],400); poids=np.array([0,.55,.85,1.])[:,None,None]
+        for _ in range(60):
+            q=uv[1:4,:,:2].reshape(-1,2); d=np.sqrt(((q[:,None]-ct[None])**2).sum(2)); a_,b_=np.unravel_index(d.argmin(),d.shape)
+            if d[a_,b_]<=.09: break
+            v=ct[b_]-q[a_]; uv[:,:,:2]+=poids*v/np.hypot(*v)*min(.05,d[a_,b_]-.08)
     # Coupe médiane
     tm=T[:,0,:2]; pal=roof[13:,0,:2]; ve=vel[:,0,:2]
     uf=np.array([uv[3,0,:2],uv[2,0,:2],uv[1,0,:2]])           # face avant de la luette
@@ -83,7 +90,8 @@ for i,n in enumerate(names):
     ms=np.stack([np.convolve(pad(mid[:,k]),ker,'valid') for k in (0,1)],1)
     path=resample(np.c_[ms,gap],48)
     # resserrement le plus étroit dans la bouche, langue contre voile/palais/dents
-    dT=[near(p,np.vstack([ve[1:],pal[1:]])) for p in tm[k0:kt+1]]; j=int(np.argmin([d for _,d in dT])); poly=Polygon(np.vstack([ve[1:],pal[1:],[[4.7,4],[-1.7,4]]])).buffer(0)
+    haut=np.vstack([uf,ve[1:],pal[1:]]) if n=='ʁ' else np.vstack([ve[1:],pal[1:]])
+    dT=[near(p,haut) for p in tm[k0:kt+1]]; j=int(np.argmin([d for _,d in dT])); poly=Polygon(np.vstack([ve[1:],pal[1:],[[4.7,4],[-1.7,4]]])).buffer(0)
     inside=min(-(LineString(np.vstack([ve[1:],pal[1:]])).distance(Point(p))) if poly.contains(Point(p)) else 9 for p in tm[k0:kt+1])
     gmin=min(dT[j][1],max(0,inside) if inside<0 else 9)
     lipgap=lipU[:,1].min()-lipL[:,1].max()

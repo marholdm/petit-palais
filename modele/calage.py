@@ -2,8 +2,8 @@
 import json, os, sys, tempfile
 os.environ['SANS_CALAGE']='1'   # on part des positions d'origine
 from positions import *
-# Sons réglés : ceux dont la langue sortait de ce qui varie d'une personne à l'autre, plus IN, AN et le O de « pomme ». Pas le R : son voile descend vers la langue, ce que le modèle ne fait pas.
-REGLES='ɛ œ ɔ ɛ̃ ɑ̃ ɔ̃ p f t ʃ'.split()
+# Sons réglés : ceux dont la langue sortait de ce qui varie d'une personne à l'autre, plus IN, AN, C et le O de « pomme ». Pour le R, export.py descend ensuite la luette vers la langue.
+REGLES='ɛ œ ɔ ɛ̃ ɑ̃ ɔ̃ p f t s ʃ k ŋ ʁ'.split()
 I=json.load(open('irm/langues.json')); O=np.array(I['centre']); ANG=np.radians(I['angles'])
 SEUL=len(sys.argv)>1 and sys.argv[1] in TARGET   # une voyelle réglée sur ses formants
 LIBRES=('JA HY LP LD ' if SEUL else 'JA ').split()+'TCX TCY TTX TTY TBX TBY'.split(); ix=[IX[k] for k in LIBRES]
@@ -31,13 +31,14 @@ def rayons(m,ang=ANG):
     s=np.r_[0,np.cumsum(np.hypot(*np.diff(m,axis=0).T))]; t=np.linspace(0,s[-1],600); q=np.c_[np.interp(t,s,m[:,0]),np.interp(t,s,m[:,1])]-O
     a=np.arctan2(q[:,1],q[:,0]); a=np.where(a<-1.5,a+2*np.pi,a); r=np.hypot(*q.T); o=np.argsort(a); return np.interp(ang,a[o],r[o])
 # Zone à ne pas bouger : là où la consonne se fait (degrés autour du centre). Le reste suit l'IRM.
-GARDE={'t':(0,50,.07),'ʃ':(5,75,.4)}
+GARDE={'t':(30,42,.05),'s':(5,65,.15),'ʃ':(5,75,.4),'k':(108,122,.15),'ŋ':(108,122,.15)}
+APPUI={'t':.03}   # cm : la pointe appuie un peu plus que dans le modèle, sinon l'air passe
 # Mâchoire, larynx et lèvres ne bougent que pour les voyelles réglées sur leurs formants, et peu.
 def cale(n,p0,poids=1.,depart=0.):
     PRIX=np.array([2,3,12,12]+[1.2]*6) if n in TARGET else np.full(7,1.2)
-    cible=np.mean([np.array([np.nan if x is None else x for x in I['rayons'][s]],float) for s in {'p':'pm','t':'tn'}.get(n,[n])],0);   # P et M, T et N ont la même langue
+    cible=np.mean([np.array([np.nan if x is None else x for x in I['rayons'].get(s,I['films'].get(s))],float) for s in {'p':'pm','t':'tn'}.get(n,[n])],0);   # P et M, T et N ont la même langue
     k=~np.isnan(cible); deg=np.degrees(ANG)
-    if n in GARDE: k&=~((deg>=GARDE[n][0])&(deg<=GARDE[n][1])); g=np.radians(np.arange(GARDE[n][0],GARDE[n][1]+1,5)); r0=rayons(dos([p0])[0],g)
+    if n in GARDE: k&=~((deg>=GARDE[n][0])&(deg<=GARDE[n][1])); g=np.radians(np.arange(GARDE[n][0],GARDE[n][1]+1,5)); r0=rayons(dos([p0])[0],g)+APPUI.get(n,0)
     def res(P):
         out=[]
         for p,m in zip(P,dos(P)):

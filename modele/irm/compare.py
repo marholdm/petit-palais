@@ -4,7 +4,7 @@ import json,sys,numpy as np
 from scipy.optimize import least_squares
 from scipy.ndimage import median_filter
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
-SRC=sys.argv[1] if len(sys.argv)>1 else '../../src/data/bouche.json'
+SRC=sys.argv[1] if len(sys.argv)>1 and sys.argv[1].endswith('.json') else '../../src/data/bouche.json'
 D=json.load(open(SRC)); g=lambda a,n,m:np.array(a,float).reshape(n,m,3)/100
 CF={'P1':(189,89),'P5':(195,89),'P6':(172,95),'P10':(178,89)}; PX=.06875; ANG=np.radians(np.arange(-20,206,3)); DEG=np.degrees(ANG)
 N={'i':'i','e_ferme':'e','e_ouvert':'ɛ','a':'a','o_ouvert':'ɔ','o_ferme':'o','u':'u','y':'y','2':'ø','9':'œ','en':'ɛ̃','an':'ɑ̃','on':'ɔ̃','ra':'ʁ','la':'l','ta':'t','ka':'k','na':'n','sa':'s','sha':'ʃ','fa':'f','ma':'m','pa':'p','ji':'j','wa':'w'}
@@ -24,7 +24,7 @@ def net(L):
     return q
 def xy(r): return np.c_[r*np.cos(ANG),r*np.sin(ANG)]*PX
 dist=lambda p,q:np.sqrt(((p[:,None]-q[None])**2).sum(2)).min(1)
-SU={}
+SU={}; TR={}
 for p in CF:
     C=json.load(open(f'brut/{p}.json')); vs=['i','e_ferme','a','y','2','9','u','o_ferme']
     W=np.nanmedian(np.array([[np.nan if x is None else x for x in C[v]['paroi']] for v in vs],float),axis=0); P=xy(W)
@@ -33,6 +33,7 @@ for p in CF:
     f=lambda q:np.r_[dist(T(q,dur),MP),dist(T(q,ph),MW)*.7,(q[0]-1)*1.5,q[1]*1.]
     best=min((least_squares(f,[1,a,x,y]) for a in (-.2,0,.2) for x in (.5,1.5,2.5) for y in (-3,-2)),key=lambda r:r.cost); q=best.x
     print(p,'échelle %.2f angle %.0f° écart palais %.1f mm paroi %.1f mm'%(q[0],np.degrees(q[1]),10*dist(T(q,dur),MP).mean(),10*dist(T(q,ph),MW).mean()))
+    TR[p]=lambda x,q=q:q[0]*(x@np.array([[np.cos(q[1]),np.sin(q[1])],[-np.sin(q[1]),np.cos(q[1])]]))+q[2:4]
     SU[p]={v:T(q,xy(net(C[v]['lang']))) for v in N if v in C and not(p=='P5' and v=='sa')};  SU[p]['_mur']=T(q,P)
 O=np.array([1.4,-2.6]); A2=np.radians(np.arange(45,161,5))
 def rayon(P):
@@ -51,4 +52,7 @@ for a,v in zip(ax.flat,N):
     for p,c in zip(CF,('tab:blue','tab:green','tab:orange','tab:purple')):
         if v in SU[p]: a.plot(*SU[p][v].T,c=c,lw=1); a.plot(*SU[p]['_mur'].T,c=c,lw=.4)
     a.plot(*M.T,'r',lw=2.5); a.plot(*MP.T,'k'); a.plot(*MW.T,'k'); a.set_title(f'{v} modèle {em:.1f} mm, entre eux {np.mean(ei):.1f}'); a.set_aspect('equal'); a.set_xlim(-4,6); a.set_ylim(-6,2)
-plt.tight_layout(); plt.savefig('brut/comparaison.png',dpi=50); json.dump({'centre':O.tolist(),'angles':z.tolist(),'rayons':{N[v]:r['cible'] for v,r in RES.items()}},open('langues.json','w'),ensure_ascii=False)
+plt.tight_layout(); plt.savefig('brut/comparaison.png',dpi=50)
+try: FILMS=json.load(open('langues.json'))['films']
+except (OSError,KeyError): FILMS={}
+json.dump({'centre':O.tolist(),'angles':z.tolist(),'rayons':{N[v]:r['cible'] for v,r in RES.items()},'films':FILMS},open('langues.json','w'),ensure_ascii=False)
